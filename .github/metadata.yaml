@@ -1,0 +1,12 @@
+# .github/metadata.yaml
+description: "Swift implementation of ITU-T T.81 (JPEG): marker segments and frame headers of the interchange format."
+topics:
+  - standards
+  - itu
+  - itu-t-t-81
+  - jpeg
+  - image-formats
+homepage: "https://rule.codes"
+readme:
+  family: E
+layer: standards
