@@ -1,4 +1,4 @@
-public import ITU
+public import ITU_T
 
 /// The T series of ITU-T Recommendations: terminals for telematic services.
 ///
