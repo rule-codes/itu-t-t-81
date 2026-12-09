@@ -1,6 +1,6 @@
 # itu-t-t-81
 
-Use this package when you need the structure of a JPEG file without decoding it: its marker segments up to the first scan, and the frame header that gives its sample precision, height, width and components. Read a file's frame header with `ITU.T.T.`81`.Frame.Header(parsing:)`, or every segment before the entropy-coded data with `ITU.T.T.`81`.Structure(parsing:)`. Both throw a typed error that names the offset. The package does not decode image data and does not read the contents of APPn segments such as JFIF or Exif. The package declares the series namespace `ITU.T.T` itself because swift-itu does not declare it yet; that declaration moves to swift-itu when swift-itu declares it.
+Use this package when you need the structure of a JPEG file without decoding it: its marker segments up to the first scan, and the frame header that gives its sample precision, height, width and components. Read a file's frame header with `ITU.T.T.`81`.Frame.Header(parsing:)`, or every segment before the entropy-coded data with `ITU.T.T.`81`.Structure(parsing:)`. Both throw a typed error that names the offset. The package does not decode image data and does not read the contents of APPn segments such as JFIF or Exif. The package declares the series namespace `ITU.T.T` itself because itu does not declare it yet; that declaration moves to itu when itu declares it.
 
 ## Laws
 
