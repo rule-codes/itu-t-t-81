@@ -1,23 +1,15 @@
 extension ITU.T.T.`81`.Frame {
-    /// A frame header, T.81 B.2.2: the parameters of a start-of-frame marker segment.
-    public struct Header: Sendable, Hashable {
-        /// The SOFn marker that starts the segment.
+    @frozen public struct Header: Sendable, Hashable {
         public let marker: ITU.T.T.`81`.Marker
-        /// The coding process the marker announces.
         public let process: ITU.T.T.`81`.Frame.Process
-        /// P, the bits of each sample.
         public let precision: UInt8
-        /// Y, the number of lines; nil when Y is 0 and a DNL segment after the first scan defines it.
         public let height: UInt16?
-        /// X, the number of samples per line, at least 1.
         public let width: UInt16
-        /// The component specifications, in the order the header writes them.
         public let components: [Component]
     }
 }
 
 extension ITU.T.T.`81`.Frame.Header {
-    /// Reads the parameters of a start-of-frame marker segment: the bytes after its length field.
     public init(marker: ITU.T.T.`81`.Marker, parameters: some Swift.Collection<UInt8>) throws(Error) {
         guard let process = marker.process else { throw .marker(marker) }
         let bytes = Array(parameters)
@@ -64,10 +56,6 @@ extension ITU.T.T.`81`.Frame.Header {
         self.components = components
     }
 
-    /// Reads the frame header of a JPEG file: that of the start-of-frame segment before its first scan.
-    ///
-    /// Throws `ITU.T.T.`81`.Error.missingFrameHeader` when the file reaches its first scan, or its end
-    /// of image, without one.
     public init(parsing bytes: some Swift.Collection<UInt8>) throws(ITU.T.T.`81`.Error) {
         let structure = try ITU.T.T.`81`.Structure(parsing: bytes)
         guard let frame = structure.frame else { throw .missingFrameHeader }

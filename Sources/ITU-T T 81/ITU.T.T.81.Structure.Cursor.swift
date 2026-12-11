@@ -1,5 +1,4 @@
 extension ITU.T.T.`81`.Structure {
-    /// Reads bytes one at a time and counts how many it has read.
     struct Cursor<Bytes: Swift.Collection<UInt8>> {
         let bytes: Bytes
         var index: Bytes.Index

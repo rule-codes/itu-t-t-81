@@ -1,25 +1,16 @@
 extension ITU.T.T.`81` {
-    /// The structure of a JPEG file up to its entropy-coded data, T.81 annex B.
-    ///
-    /// `segments` runs from SOI up to and including the first SOS, or up to and including EOI in a
-    /// file that has no scan, such as the abbreviated format for table-specification data of B.5.
-    public struct Structure: Sendable, Hashable {
+    @frozen public struct Structure: Sendable, Hashable {
         public let segments: [Segment]
-        /// The frame header of the start-of-frame segment among `segments`, if there is one.
         public let frame: Frame.Header?
     }
 }
 
 extension ITU.T.T.`81`.Structure {
-    /// The offset of the first byte of entropy-coded data, after the SOS segment; nil without a scan.
     public var scan: Int? {
         guard let last = segments.last, last.marker == .startOfScan else { return nil }
         return last.end
     }
 
-    /// Walks the marker segments of `bytes` from SOI up to the first SOS or EOI, T.81 B.1.1.
-    ///
-    /// Fill bytes, X'FF', before a marker are skipped.
     public init(parsing bytes: some Swift.Collection<UInt8>) throws(ITU.T.T.`81`.Error) {
         var cursor = Cursor(bytes)
         guard cursor.next() == 0xFF, cursor.next() == 0xD8 else { throw .missingStartOfImage }

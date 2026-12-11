@@ -1,4 +1,3 @@
-/// Small JPEG files, written byte by byte.
 enum Fixture {
     static func segment(_ marker: UInt8, _ parameters: [UInt8]) -> [UInt8] {
         let length = parameters.count + 2
@@ -8,16 +7,13 @@ enum Fixture {
     static let startOfImage: [UInt8] = [0xFF, 0xD8]
     static let endOfImage: [UInt8] = [0xFF, 0xD9]
 
-    /// APP0 with a JFIF 1.01 header, 1:1 aspect ratio, no thumbnail.
     static let jfif = segment(
         0xE0,
         Array("JFIF".utf8) + [0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]
     )
 
-    /// DQT: one 8-bit table at destination 0, all ones.
     static let quantization = segment(0xDB, [0x00] + Array(repeating: 1, count: 64))
 
-    /// DHT: one DC table at destination 0 with a single 1-bit code for category 0.
     static let huffman = segment(0xC4, [0x00, 0x01] + Array(repeating: 0, count: 15) + [0x00])
 
     static func frame(
@@ -46,10 +42,8 @@ enum Fixture {
         return segment(0xDA, parameters)
     }
 
-    /// Entropy-coded data with a stuffed X'FF00' and a restart marker inside it.
     static let data: [UInt8] = [0x12, 0xFF, 0x00, 0x34, 0xFF, 0xD0, 0x56]
 
-    /// A baseline 32 × 16 Y′CbCr file with 4:2:0 sampling.
     static let baselineFrame = frame(
         0xC0,
         height: 16,
@@ -60,7 +54,6 @@ enum Fixture {
         startOfImage + jfif + quantization + baselineFrame + huffman + scan([1, 2, 3]) + data
         + endOfImage
 
-    /// A progressive 8 × 8 greyscale file: a DC scan, then an AC scan.
     static let progressiveFrame = frame(0xC2, height: 8, width: 8, components: [(1, 0x11, 0)])
     static let progressive: [UInt8] =
         startOfImage + quantization + progressiveFrame + huffman + scan([1], spectral: (0, 0)) + data
