@@ -53,6 +53,8 @@ import Testing
         let bytes = [0x00, 0x00] + Fixture.baseline
         let frame = try ITU.T.T.`81`.Frame.Header(parsing: bytes[2...])
         #expect(frame.width == 32)
+        let structure = try ITU.T.T.`81`.Structure(parsing: bytes[2...])
+        #expect(structure.segments.map(\.offset).prefix(2) == [1, 3])
     }
 
     @Test func `a table-specification file ends at EOI without a frame`() throws {
@@ -137,12 +139,22 @@ import Testing
         let bytes =
             Fixture.startOfImage + Fixture.segment(0xE1, Array("Exif".utf8))
             + Fixture.segment(0xFE, Array("hi".utf8))
-            + [0xFF, 0x01] + Fixture.progressiveFrame + Fixture.scan([1])
+            + [0xFF, 0x01] + Fixture.segment(0x02, [0xAB]) + Fixture.progressiveFrame + Fixture.scan([1])
         let structure = try ITU.T.T.`81`.Structure(parsing: bytes)
         #expect(
-            structure.segments.map(\.marker.description) == ["SOI", "APP1", "COM", "TEM", "SOF2", "SOS"]
+            structure.segments.map(\.marker.description) == ["SOI", "APP1", "COM", "TEM", "RES", "SOF2", "SOS"]
         )
+        #expect(structure.segments[4].parameters == [0xAB])
         #expect(structure.segments[2].parameters == Array("hi".utf8))
         #expect(structure.segments[3].parameters.isEmpty)
+    }
+
+    @Test func `a hierarchical file's frame header is the first frame after DHP`() throws {
+        let hierarchy = Fixture.frame(0xDE, height: 8, width: 8, components: [(1, 0x11, 0)])
+        let differential = Fixture.frame(0xC5, height: 8, width: 8, components: [(1, 0x11, 0)])
+        let bytes = Fixture.startOfImage + hierarchy + differential + Fixture.huffman + Fixture.scan([1]) + Fixture.data
+        let frame = try ITU.T.T.`81`.Frame.Header(parsing: bytes)
+        #expect(frame.marker == .startOfFrame(5)!)
+        #expect(frame.process.isDifferential)
     }
 }
