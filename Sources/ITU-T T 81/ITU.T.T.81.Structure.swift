@@ -12,9 +12,11 @@ extension ITU.T.T.`81`.Structure {
     }
 
     public init(parsing bytes: some Swift.Collection<UInt8>) throws(ITU.T.T.`81`.Error) {
-        var cursor = Cursor(bytes)
+        var cursor = Cursor(Array(bytes))
         guard cursor.next() == 0xFF, cursor.next() == 0xD8 else { throw .missingStartOfImage }
-        var segments = [ITU.T.T.`81`.Segment(marker: .startOfImage, offset: 1, parameters: [])]
+        var segments: [ITU.T.T.`81`.Segment] = []
+        segments.reserveCapacity(8)
+        segments.append(.init(marker: .startOfImage, offset: 1, parameters: []))
         var frame: ITU.T.T.`81`.Frame.Header?
         while true {
             let start = cursor.offset
