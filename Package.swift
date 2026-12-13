@@ -12,20 +12,20 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "ITU-T T 81", targets: ["ITU-T T 81"])
+        .library(name: "ITU T T 81", targets: ["ITU T T 81"])
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/itu-t", branch: "main")
     ],
     targets: [
         .target(
-            name: "ITU-T T 81",
+            name: "ITU T T 81",
             dependencies: [.product(name: "ITU T", package: "itu-t")]
         ),
         .testTarget(
-            name: "ITU-T T 81 Tests",
+            name: "ITU T T 81 Tests",
             dependencies: [
-                .target(name: "ITU-T T 81")
+                .target(name: "ITU T T 81")
             ]
         ),
     ],
