@@ -1,4 +1,4 @@
-extension ITU.T.T.`81` {
+extension ITU.T.T81 {
     @frozen public struct Marker: RawRepresentable, Sendable, Hashable {
         public let rawValue: UInt8
 
@@ -13,7 +13,7 @@ extension ITU.T.T.`81` {
     }
 }
 
-extension ITU.T.T.`81`.Marker {
+extension ITU.T.T81.Marker {
     public static let temporary = Self(unchecked: 0x01)
     public static let huffmanTables = Self(unchecked: 0xC4)
     public static let extensions = Self(unchecked: 0xC8)
@@ -44,7 +44,7 @@ extension ITU.T.T.`81`.Marker {
     }
 }
 
-extension ITU.T.T.`81`.Marker {
+extension ITU.T.T81.Marker {
     public var startOfFrame: UInt8? {
         guard (0xC0...0xCF).contains(rawValue), rawValue % 4 != 0 || rawValue == 0xC0 else {
             return nil
@@ -68,9 +68,9 @@ extension ITU.T.T.`81`.Marker {
         self == .extensions || (0x02...0xBF).contains(rawValue) || (0xF0...0xFD).contains(rawValue)
     }
 
-    public var process: ITU.T.T.`81`.Frame.Process? {
+    public var process: ITU.T.T81.Frame.Process? {
         guard let n = startOfFrame else { return nil }
-        let mode: ITU.T.T.`81`.Frame.Process.Mode
+        let mode: ITU.T.T81.Frame.Process.Mode
         switch n % 4 {
         case 0: mode = .baseline
         case 1: mode = .sequential
@@ -85,7 +85,7 @@ extension ITU.T.T.`81`.Marker {
     }
 }
 
-extension ITU.T.T.`81`.Marker: CustomStringConvertible {
+extension ITU.T.T81.Marker: CustomStringConvertible {
     public var description: String {
         if let n = startOfFrame { return "SOF\(n)" }
         if let m = restart { return "RST\(m)" }

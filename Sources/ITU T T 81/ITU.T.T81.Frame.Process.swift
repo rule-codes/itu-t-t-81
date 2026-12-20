@@ -1,4 +1,4 @@
-extension ITU.T.T.`81`.Frame {
+extension ITU.T.T81.Frame {
     @frozen public struct Process: Sendable, Hashable {
         public var mode: Mode
         public var coding: Coding
@@ -12,7 +12,7 @@ extension ITU.T.T.`81`.Frame {
     }
 }
 
-extension ITU.T.T.`81`.Frame.Process {
+extension ITU.T.T81.Frame.Process {
     public func allows(precision: UInt8) -> Bool {
         switch mode {
         case .baseline: precision == 8

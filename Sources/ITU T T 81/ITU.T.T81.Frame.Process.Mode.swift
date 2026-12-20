@@ -1,4 +1,4 @@
-extension ITU.T.T.`81`.Frame.Process {
+extension ITU.T.T81.Frame.Process {
     @frozen public enum Mode: Sendable, Hashable, CaseIterable {
         case baseline
         case sequential

@@ -1,3 +1,3 @@
-extension ITU.T.T.`81` {
+extension ITU.T.T81 {
     @frozen public enum Frame {}
 }

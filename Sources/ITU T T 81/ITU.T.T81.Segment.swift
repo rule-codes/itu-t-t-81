@@ -1,4 +1,4 @@
-extension ITU.T.T.`81` {
+extension ITU.T.T81 {
     @frozen public struct Segment: Sendable, Hashable {
         public let marker: Marker
         public let offset: Int
@@ -6,7 +6,7 @@ extension ITU.T.T.`81` {
     }
 }
 
-extension ITU.T.T.`81`.Segment {
+extension ITU.T.T81.Segment {
     public var end: Int {
         marker.isStandalone ? offset + 1 : offset + 3 + parameters.count
     }

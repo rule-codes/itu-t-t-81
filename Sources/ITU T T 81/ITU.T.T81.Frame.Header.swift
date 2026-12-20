@@ -1,7 +1,7 @@
-extension ITU.T.T.`81`.Frame {
+extension ITU.T.T81.Frame {
     @frozen public struct Header: Sendable, Hashable {
-        public let marker: ITU.T.T.`81`.Marker
-        public let process: ITU.T.T.`81`.Frame.Process
+        public let marker: ITU.T.T81.Marker
+        public let process: ITU.T.T81.Frame.Process
         public let precision: UInt8
         public let height: UInt16?
         public let width: UInt16
@@ -9,8 +9,8 @@ extension ITU.T.T.`81`.Frame {
     }
 }
 
-extension ITU.T.T.`81`.Frame.Header {
-    public init(marker: ITU.T.T.`81`.Marker, parameters: some Swift.Collection<UInt8>) throws(Error) {
+extension ITU.T.T81.Frame.Header {
+    public init(marker: ITU.T.T81.Marker, parameters: some Swift.Collection<UInt8>) throws(Error) {
         guard let process = marker.process else { throw .marker(marker) }
         let bytes = Array(parameters)
         guard bytes.count >= 6 else { throw .length(bytes.count) }
@@ -22,7 +22,7 @@ extension ITU.T.T.`81`.Frame.Header {
         let width = UInt16(bytes[3]) << 8 | UInt16(bytes[4])
         guard width != 0 else { throw .width }
         guard count >= 1, process.mode != .progressive || count <= 4 else { throw .components(count) }
-        var components: [ITU.T.T.`81`.Frame.Component] = []
+        var components: [ITU.T.T81.Frame.Component] = []
         components.reserveCapacity(count)
         for start in stride(from: 6, to: bytes.count, by: 3) {
             let identifier = bytes[start]
@@ -56,8 +56,8 @@ extension ITU.T.T.`81`.Frame.Header {
         self.components = components
     }
 
-    public init(parsing bytes: some Swift.Collection<UInt8>) throws(ITU.T.T.`81`.Error) {
-        let structure = try ITU.T.T.`81`.Structure(parsing: bytes)
+    public init(parsing bytes: some Swift.Collection<UInt8>) throws(ITU.T.T81.Error) {
+        let structure = try ITU.T.T81.Structure(parsing: bytes)
         guard let frame = structure.frame else { throw .missingFrameHeader }
         self = frame
     }

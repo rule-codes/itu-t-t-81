@@ -1,4 +1,4 @@
-extension ITU.T.T.`81`.Structure {
+extension ITU.T.T81.Structure {
     struct Cursor<Bytes: Swift.Collection<UInt8>> {
         let bytes: Bytes
         var index: Bytes.Index
@@ -12,7 +12,7 @@ extension ITU.T.T.`81`.Structure {
     }
 }
 
-extension ITU.T.T.`81`.Structure.Cursor {
+extension ITU.T.T81.Structure.Cursor {
     mutating func next() -> UInt8? {
         guard index != bytes.endIndex else { return nil }
         defer {
