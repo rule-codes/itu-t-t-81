@@ -4,6 +4,13 @@ Use this package when you need the structure of a JPEG file without decoding it:
 
 Class: standard.
 
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+
+## Install
+
+- `.package(url: "https://github.com/rule-codes/itu-t-t-81", branch: "main")`
+- `.product(name: "ITU T T 81", package: "itu-t-t-81")`
+
 ## Products
 
 - `ITU T T 81` (library)
