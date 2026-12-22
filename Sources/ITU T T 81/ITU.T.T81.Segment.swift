@@ -1,5 +1,5 @@
 extension ITU.T.T81 {
-    @frozen public struct Segment: Sendable, Hashable {
+    @frozen public struct Segment: Hashable {
         public let marker: Marker
         public let offset: Int
         public let parameters: [UInt8]

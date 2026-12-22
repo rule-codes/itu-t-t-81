@@ -1,5 +1,5 @@
 extension ITU.T.T81 {
-    @frozen public struct Marker: RawRepresentable, Sendable, Hashable {
+    @frozen public struct Marker: RawRepresentable, Hashable {
         public let rawValue: UInt8
 
         public init?(rawValue: UInt8) {

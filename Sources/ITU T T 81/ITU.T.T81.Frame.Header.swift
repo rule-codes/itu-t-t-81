@@ -1,5 +1,5 @@
 extension ITU.T.T81.Frame {
-    @frozen public struct Header: Sendable, Hashable {
+    @frozen public struct Header: Hashable {
         public let marker: ITU.T.T81.Marker
         public let process: ITU.T.T81.Frame.Process
         public let precision: UInt8

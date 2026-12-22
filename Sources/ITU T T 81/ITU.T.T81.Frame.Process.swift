@@ -1,5 +1,5 @@
 extension ITU.T.T81.Frame {
-    @frozen public struct Process: Sendable, Hashable {
+    @frozen public struct Process: Hashable {
         public var mode: Mode
         public var coding: Coding
         public var isDifferential: Bool

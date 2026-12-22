@@ -1,5 +1,5 @@
 extension ITU.T.T81 {
-    @frozen public struct Structure: Sendable, Hashable {
+    @frozen public struct Structure: Hashable {
         public let segments: [Segment]
         public let frame: Frame.Header?
     }

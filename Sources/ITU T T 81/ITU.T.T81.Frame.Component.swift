@@ -1,5 +1,5 @@
 extension ITU.T.T81.Frame {
-    @frozen public struct Component: Sendable, Hashable {
+    @frozen public struct Component: Hashable {
         public let identifier: UInt8
         public let horizontal: UInt8
         public let vertical: UInt8

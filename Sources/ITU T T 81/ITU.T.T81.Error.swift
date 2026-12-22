@@ -1,5 +1,5 @@
 extension ITU.T.T81 {
-    @frozen public enum Error: Swift.Error, Sendable, Hashable {
+    @frozen public enum Error: Swift.Error, Hashable {
         case missingStartOfImage
         case truncated(offset: Int)
         case expectedMarker(offset: Int)
