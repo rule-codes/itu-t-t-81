@@ -200,3 +200,84 @@ extension `ITU.T.T81.Picture Tests` {
         #expect(errors > 0)
     }
 }
+
+extension `ITU.T.T81.Picture Tests` {
+    static let codes = [UInt8](repeating: 0, count: 15)
+
+    static let empty =
+        Fixture.quantization + Fixture.segment(0xC4, [0x00, 1] + codes + [0]) + Fixture.segment(0xC4, [0x10, 1] + codes + [0])
+
+    static func grey(_ components: [(UInt8, UInt8, UInt8)] = [(1, 0x11, 0)], side: UInt16 = 8) -> [UInt8] {
+        Fixture.startOfImage + empty + Fixture.frame(0xC0, height: side, width: side, components: components)
+    }
+
+    @Test func `fill bytes before a restart marker and before the number of lines are skipped`() throws {
+        var restarting = Reference.restarting.file
+        restarting.insert(0xFF, at: try #require(Fixture.place(of: 0xD1, in: restarting)))
+        #expect(try T81.Picture(decoding: restarting) == T81.Picture(decoding: Reference.restarting.file))
+
+        let frame = Fixture.frame(0xC0, height: 0, width: 8, components: [(1, 0x11, 0)])
+        let file =
+            Fixture.startOfImage + Self.empty + frame + Fixture.scan([1]) + [0x3F, 0xFF]
+            + Fixture.segment(0xDC, [0, 5]) + Fixture.endOfImage
+        #expect(try T81.Picture(decoding: file).height == 5)
+    }
+
+    @Test func `a number of lines that contradicts the frame is refused`() {
+        let start = Self.grey() + Fixture.scan([1]) + [0x3F]
+
+        #expect(throws: Never.self) { try T81.Picture(decoding: start + Fixture.segment(0xDC, [0, 8]) + Fixture.endOfImage) }
+        #expect(throws: T81.Error.lines(offset: start.count + 1)) {
+            try T81.Picture(decoding: start + Fixture.segment(0xDC, [0, 9]) + Fixture.endOfImage)
+        }
+    }
+
+    @Test func `after a scan a frame header and arithmetic coding are still refused`() throws {
+        let start = Self.grey() + Fixture.scan([1]) + [0x3F]
+        let frame = Fixture.frame(0xC0, height: 8, width: 8, components: [(1, 0x11, 0)])
+        let first = try #require(T81.Marker.startOfFrame(0))
+
+        #expect(throws: T81.Error.unexpectedMarker(first, offset: start.count + 1)) {
+            try T81.Picture(decoding: start + frame + Fixture.endOfImage)
+        }
+        #expect(throws: T81.Error.unsupported(.arithmeticConditioning, offset: start.count + 1)) {
+            try T81.Picture(decoding: start + Fixture.segment(0xCC, [0, 0]) + Fixture.endOfImage)
+        }
+    }
+
+    @Test func `a sequential component is scanned once and only if the frame has it`() {
+        let start = Self.grey()
+        let once = start + Fixture.scan([1]) + [0x3F]
+
+        #expect(throws: T81.Error.scan(offset: start.count + 1)) {
+            try T81.Picture(decoding: start + Fixture.scan([9]) + [0x3F] + Fixture.endOfImage)
+        }
+        #expect(throws: T81.Error.scan(offset: once.count + 1)) {
+            try T81.Picture(decoding: once + Fixture.scan([1]) + [0x3F] + Fixture.endOfImage)
+        }
+        #expect(throws: T81.Error.scan(offset: start.count + 1)) {
+            try T81.Picture(decoding: start + Fixture.scan([1], spectral: (0, 62)) + [0x3F] + Fixture.endOfImage)
+        }
+    }
+
+    @Test func `an interleaved unit holds at most ten blocks`() throws {
+        let ten = Self.grey([(1, 0x22, 0), (2, 0x22, 0), (3, 0x12, 0)], side: 16)
+        let eleven = Self.grey([(1, 0x22, 0), (2, 0x22, 0), (3, 0x31, 0)], side: 16)
+        let data: [UInt8] = [0x00, 0x00, 0x0F]
+
+        let picture = try T81.Picture(decoding: ten + Fixture.scan([1, 2, 3]) + data + Fixture.endOfImage)
+        #expect(picture.planes.map(\.width) == [16, 16, 8])
+        #expect(picture.planes.allSatisfy { $0.height == 16 && $0.samples.allSatisfy { $0 == 128 } })
+        #expect(throws: T81.Error.scan(offset: eleven.count + 1)) {
+            try T81.Picture(decoding: eleven + Fixture.scan([1, 2, 3]) + data + Fixture.endOfImage)
+        }
+    }
+
+    @Test func `whole bytes left over after a scan are refused`() {
+        let start = Self.grey() + Fixture.scan([1]) + [0x3F]
+
+        #expect(throws: T81.Error.expectedMarker(offset: start.count)) {
+            try T81.Picture(decoding: start + [0x3F] + Fixture.endOfImage)
+        }
+    }
+}
