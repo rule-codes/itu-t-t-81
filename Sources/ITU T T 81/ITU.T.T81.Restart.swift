@@ -1,6 +1,10 @@
 extension ITU.T.T81 {
     public struct Restart: Hashable, Sendable {
         public let interval: UInt16
+
+        public init(interval: UInt16) {
+            self.interval = interval
+        }
     }
 }
 
@@ -9,5 +13,13 @@ extension ITU.T.T81.Restart {
         let bytes = segment.parameters
         guard bytes.count == 2 else { throw .length(offset: segment.offset) }
         self.init(interval: UInt16(bytes[0]) << 8 | UInt16(bytes[1]))
+    }
+
+    public var segment: ITU.T.T81.Segment {
+        ITU.T.T81.Segment(
+            marker: .restartInterval,
+            offset: 0,
+            parameters: [UInt8(interval >> 8), UInt8(interval & 0xFF)]
+        )
     }
 }

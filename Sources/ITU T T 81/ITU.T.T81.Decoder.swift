@@ -41,8 +41,8 @@ extension ITU.T.T81.Decoder {
                 let stride = units.across * horizontal
                 return Component(
                     frame: component,
-                    width: (Int(frame.width) * horizontal + across - 1) / across,
-                    height: (height * vertical + down - 1) / down,
+                    width: component.width(of: Int(frame.width), across: across),
+                    height: component.height(of: height, down: down),
                     stride: stride,
                     coefficients: [Int16](repeating: 0, count: stride * units.down * vertical * 64)
                 )
@@ -129,12 +129,12 @@ extension ITU.T.T81.Decoder {
         return nil
     }
 
-    var picture: ITU.T.T81.Picture {
-        ITU.T.T81.Picture(
+    var coefficients: ITU.T.T81.Coefficients {
+        ITU.T.T81.Coefficients(
             precision: frame.precision,
             width: Int(frame.width),
             height: height,
-            planes: components.map { $0.plane(precision: frame.precision) }
+            planes: components.map(\.plane)
         )
     }
 }

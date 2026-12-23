@@ -7,6 +7,25 @@ extension ITU.T.T81 {
 }
 
 extension ITU.T.T81.Quantization {
+    public init(destination: UInt8, steps: [UInt16]) throws(ITU.T.T81.Error) {
+        guard destination <= 3, steps.count == 64, !steps.contains(0) else { throw .quantization(offset: 0) }
+        self.init(destination: destination, precision: steps.allSatisfy { $0 <= 255 } ? 8 : 16, steps: steps)
+    }
+
+    public static func segment(_ tables: [Self]) throws(ITU.T.T81.Error) -> ITU.T.T81.Segment {
+        guard !tables.isEmpty else { throw .quantization(offset: 0) }
+        var parameters: [UInt8] = []
+        parameters.reserveCapacity(tables.count * 129)
+        for table in tables {
+            parameters.append((table.precision == 8 ? 0 : 0x10) | table.destination)
+            for step in table.steps {
+                if table.precision != 8 { parameters.append(UInt8(step >> 8)) }
+                parameters.append(UInt8(step & 0xFF))
+            }
+        }
+        return try ITU.T.T81.Segment(.quantizationTables, parameters: parameters)
+    }
+
     public static func tables(_ segment: ITU.T.T81.Segment) throws(ITU.T.T81.Error) -> [Self] {
         let bytes = segment.parameters
         var tables: [Self] = []

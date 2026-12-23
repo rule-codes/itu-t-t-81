@@ -85,6 +85,13 @@ extension ITU.T.T81.Marker {
     }
 }
 
+extension ITU.T.T81.Marker {
+    public func serialize(into bytes: inout [UInt8]) {
+        bytes.append(0xFF)
+        bytes.append(rawValue)
+    }
+}
+
 extension ITU.T.T81.Marker: CustomStringConvertible {
     public var description: String {
         if let n = startOfFrame { return "SOF\(n)" }

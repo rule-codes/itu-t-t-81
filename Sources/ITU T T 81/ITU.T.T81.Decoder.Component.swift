@@ -1,5 +1,3 @@
-internal import Fourier
-
 extension ITU.T.T81.Decoder {
     struct Component {
         let frame: ITU.T.T81.Frame.Component
@@ -17,31 +15,19 @@ extension ITU.T.T81.Decoder.Component {
 
     var rows: Int { (height + 7) / 8 }
 
-    func plane(precision: UInt8) -> ITU.T.T81.Picture.Plane {
-        var samples = [UInt16](repeating: 0, count: width * height)
-        let middle = Float(1 << (Int(precision) - 1))
-        let largest = Float((1 << Int(precision)) - 1)
-        for row in 0..<rows {
-            for column in 0..<columns {
-                let block = block(at: (row * stride + column) * 64)
-                for line in 0..<min(8, height - 8 * row) {
-                    let start = (8 * row + line) * width + 8 * column
-                    for place in 0..<min(8, width - 8 * column) {
-                        let sample = (block[8 * line + place] + middle).rounded()
-                        samples[start + place] = UInt16(min(max(sample, 0), largest))
-                    }
-                }
-            }
-        }
-        return .init(component: frame, width: width, height: height, samples: samples)
+    var plane: ITU.T.T81.Coefficients.Plane {
+        .init(component: frame, width: width, height: height, steps: steps, values: values)
     }
 
-    func block(at start: Int) -> InlineArray<64, Float> {
-        var spectrum = InlineArray<64, Float>(repeating: 0)
-        for index in 0..<64 {
-            let coefficient = Float(coefficients[start + index]) * Float(steps[index])
-            spectrum[ITU.T.T81.Zigzag.places[index]] = coefficient
+    var values: [Int16] {
+        let count = columns * rows * 64
+        guard stride != columns else { return count == coefficients.count ? coefficients : [Int16](coefficients[..<count]) }
+        var values: [Int16] = []
+        values.reserveCapacity(count)
+        for row in 0..<rows {
+            let start = row * stride * 64
+            values += coefficients[start..<(start + columns * 64)]
         }
-        return Fourier.Cosine<Float>.inverse(square: spectrum)
+        return values
     }
 }

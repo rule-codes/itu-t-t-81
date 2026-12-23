@@ -10,3 +10,7 @@ extension ITU.T.T81.Zigzag {
         58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
     ]
 }
+
+extension ITU.T.T81.Zigzag {
+    public static let indices: [Int] = (0..<64).sorted { places[$0] < places[$1] }
+}

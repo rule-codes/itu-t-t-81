@@ -41,7 +41,7 @@ extension ITU.T.T81.Frame.Header {
             }
             components.append(
                 .init(
-                    identifier: identifier,
+                    unchecked: identifier,
                     horizontal: horizontal,
                     vertical: vertical,
                     quantizationTable: table
@@ -54,6 +54,42 @@ extension ITU.T.T81.Frame.Header {
         self.height = height == 0 ? nil : height
         self.width = width
         self.components = components
+    }
+
+    public init(
+        marker: ITU.T.T81.Marker,
+        precision: UInt8,
+        height: UInt16?,
+        width: UInt16,
+        components: [ITU.T.T81.Frame.Component]
+    ) throws(Error) {
+        guard components.count <= 255 else { throw .components(components.count) }
+        try self.init(
+            marker: marker,
+            parameters: Self.parameters(precision: precision, height: height, width: width, components: components)
+        )
+    }
+
+    public var segment: ITU.T.T81.Segment {
+        ITU.T.T81.Segment(
+            marker: marker,
+            offset: 0,
+            parameters: Self.parameters(precision: precision, height: height, width: width, components: components)
+        )
+    }
+
+    static func parameters(
+        precision: UInt8,
+        height: UInt16?,
+        width: UInt16,
+        components: [ITU.T.T81.Frame.Component]
+    ) -> [UInt8] {
+        let height = height ?? 0
+        return [
+            precision, UInt8(height >> 8), UInt8(height & 0xFF), UInt8(width >> 8), UInt8(width & 0xFF),
+            UInt8(components.count),
+        ]
+            + components.flatMap { [$0.identifier, $0.horizontal << 4 | $0.vertical, $0.quantizationTable] }
     }
 
     public init(parsing bytes: some Swift.Collection<UInt8>) throws(ITU.T.T81.Error) {
