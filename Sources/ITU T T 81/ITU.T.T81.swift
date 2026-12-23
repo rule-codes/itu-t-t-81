@@ -1,5 +1,5 @@
-public import ITU_T
+public import ITU_T_T
 
 extension ITU.T {
-    @frozen public enum T81 {}
+    public typealias T81 = T.`81`
 }
