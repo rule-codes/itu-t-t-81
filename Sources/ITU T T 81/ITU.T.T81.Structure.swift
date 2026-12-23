@@ -19,40 +19,17 @@ extension ITU.T.T81.Structure {
         segments.append(.init(marker: .startOfImage, offset: 1, parameters: []))
         var frame: ITU.T.T81.Frame.Header?
         while true {
-            let start = cursor.offset
-            guard let first = cursor.next() else { throw .truncated(offset: start) }
-            guard first == 0xFF else { throw .expectedMarker(offset: start) }
-            var code: UInt8 = 0xFF
-            while code == 0xFF {
-                guard let byte = cursor.next() else { throw .truncated(offset: cursor.offset) }
-                code = byte
-            }
-            let offset = cursor.offset - 1
-            guard let marker = ITU.T.T81.Marker(rawValue: code) else {
-                throw .expectedMarker(offset: start)
-            }
-            if marker == .startOfImage || marker.restart != nil {
-                throw .unexpectedMarker(marker, offset: offset)
-            }
-            var parameters: [UInt8] = []
-            if !marker.isStandalone {
-                guard let high = cursor.next(), let low = cursor.next() else {
-                    throw .truncated(offset: cursor.offset)
-                }
-                let length = Int(high) << 8 | Int(low)
-                guard length >= 2 else { throw .length(offset: offset) }
-                parameters = cursor.take(length - 2)
-                guard parameters.count == length - 2 else { throw .truncated(offset: cursor.offset) }
-            }
+            let segment = try cursor.segment()
+            let marker = segment.marker
             if marker.startOfFrame != nil {
-                guard frame == nil else { throw .unexpectedMarker(marker, offset: offset) }
+                guard frame == nil else { throw .unexpectedMarker(marker, offset: segment.offset) }
                 do throws(ITU.T.T81.Frame.Header.Error) {
-                    frame = try ITU.T.T81.Frame.Header(marker: marker, parameters: parameters)
+                    frame = try ITU.T.T81.Frame.Header(marker: marker, parameters: segment.parameters)
                 } catch {
-                    throw .frame(error, offset: offset)
+                    throw .frame(error, offset: segment.offset)
                 }
             }
-            segments.append(.init(marker: marker, offset: offset, parameters: parameters))
+            segments.append(segment)
             if marker == .startOfScan || marker == .endOfImage { break }
         }
         self.segments = segments

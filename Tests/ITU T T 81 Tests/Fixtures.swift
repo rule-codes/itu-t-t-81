@@ -59,3 +59,31 @@ enum Fixture {
         startOfImage + quantization + progressiveFrame + huffman + scan([1], spectral: (0, 0)) + data
         + scan([1], spectral: (1, 63)) + data + endOfImage
 }
+
+func decoded(_ text: String) -> [UInt8] {
+    var bytes: [UInt8] = []
+    var (bits, count): (UInt32, Int) = (0, 0)
+    for character in text.utf8 where character != 0x3D {
+        let value: UInt8 =
+            switch character {
+            case 0x41...0x5A: character - 0x41
+            case 0x61...0x7A: character - 0x61 + 26
+            case 0x30...0x39: character - 0x30 + 52
+            case 0x2B: 62
+            default: 63
+            }
+        bits = bits << 6 | UInt32(value)
+        count += 6
+        if count >= 8 {
+            count -= 8
+            bytes.append(UInt8(truncatingIfNeeded: bits >> UInt32(count)))
+        }
+    }
+    return bytes
+}
+
+extension Fixture {
+    static func place(of marker: UInt8, in bytes: [UInt8]) -> Int? {
+        bytes.indices.dropLast().first { bytes[$0] == 0xFF && bytes[$0 + 1] == marker }
+    }
+}

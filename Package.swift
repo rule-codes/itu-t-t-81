@@ -15,12 +15,22 @@ let package = Package(
         .library(name: "ITU T T 81", targets: ["ITU T T 81"])
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/itu-t", branch: "main")
+        .package(url: "https://github.com/rule-codes/bit", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/fourier", branch: "main"),
+        .package(url: "https://github.com/rule-codes/huffman", branch: "main"),
+        .package(url: "https://github.com/rule-codes/itu-t", branch: "main"),
     ],
     targets: [
         .target(
             name: "ITU T T 81",
-            dependencies: [.product(name: "ITU T", package: "itu-t")]
+            dependencies: [
+                .product(name: "Bit Pattern", package: "bit"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Fourier", package: "fourier"),
+                .product(name: "Huffman", package: "huffman"),
+                .product(name: "ITU T", package: "itu-t"),
+            ]
         ),
         .testTarget(
             name: "ITU T T 81 Tests",
