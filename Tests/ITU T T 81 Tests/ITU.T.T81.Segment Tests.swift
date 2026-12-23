@@ -112,6 +112,8 @@ extension `ITU.T.T81.Segment Tests` {
         #expect(throws: T81.Error.entropy(offset: 0)) { try T81.Entropy.segment([]) }
         #expect(throws: T81.Error.entropy(offset: 0)) { try T81.Entropy(kind: .dc, destination: 4, code: code) }
         let large = try Huffman.Code(counts: [1], symbols: [256])
+        let largest = try Huffman.Code(counts: [1], symbols: [255])
+        #expect(throws: Never.self) { try T81.Entropy(kind: .dc, destination: 0, code: largest) }
         let long = try Huffman.Code(counts: [UInt32](repeating: 0, count: 16) + [1], symbols: [1])
         #expect(throws: T81.Error.entropy(offset: 0)) { try T81.Entropy(kind: .dc, destination: 0, code: large) }
         #expect(throws: T81.Error.entropy(offset: 0)) { try T81.Entropy(kind: .dc, destination: 0, code: long) }
@@ -151,6 +153,9 @@ extension `ITU.T.T81.Segment Tests` {
         #expect(T81.Scan.Header(components: selected + selected, first: 0, last: 63, high: 0, low: 0) == nil)
         #expect(throws: T81.Frame.Header.Error.sampling(1)) { try T81.Frame.Component(identifier: 1, horizontal: 5) }
         #expect(throws: T81.Frame.Header.Error.quantizationTable(1)) { try T81.Frame.Component(identifier: 1, quantizationTable: 4) }
+        let many = try (0..<255).map { try T81.Frame.Component(identifier: UInt8($0)) }
+        let first = try #require(T81.Marker.startOfFrame(0))
+        #expect(try T81.Frame.Header(marker: first, precision: 8, height: 1, width: 1, components: many).components == many)
         #expect(throws: T81.Frame.Header.Error.components(256)) {
             try T81.Frame.Header(
                 marker: marker,
