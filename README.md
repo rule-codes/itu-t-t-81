@@ -59,4 +59,3 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `ITU.T.T.81.Segment` (struct)
 - `ITU.T.T.81.Structure` (struct)
 - `ITU.T.T.81.Zigzag` (enum)
-- `ITU.T.T81` (typealias)
