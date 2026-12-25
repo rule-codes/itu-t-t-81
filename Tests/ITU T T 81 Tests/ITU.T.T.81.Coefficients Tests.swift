@@ -58,6 +58,17 @@ import Testing
         #expect(throws: ITU.T.T.`81`.Encoding.Error.turn(2)) { try quarter.turned(.right) }
     }
 
+    @Test func `of two tables for one destination the first is used`() throws {
+        let picture = try Encoding.picture(width: 8, height: 8, sampling: [(1, 1)])
+        let other = try ITU.T.T.`81`.Quantization(destination: 0, steps: [UInt16](repeating: 2, count: 64))
+        let first = try ITU.T.T.`81`.Coefficients(picture, quantization: [.luminance])
+        let both = try ITU.T.T.`81`.Coefficients(picture, quantization: [.luminance, other])
+        let reversed = try ITU.T.T.`81`.Coefficients(picture, quantization: [other, .luminance])
+
+        #expect(both == first)
+        #expect(reversed != first)
+    }
+
     @Test func `planes are averaged down to their sampling`() throws {
         let components = try Encoding.components([(2, 2), (1, 1)])
         let samples: [UInt16] = [10, 20, 31, 30, 41, 50, 7, 9, 100]
