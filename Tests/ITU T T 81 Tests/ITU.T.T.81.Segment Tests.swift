@@ -20,7 +20,7 @@ import Testing
     }
 
     @Test func `a quantization table that is cut or has a step of zero is refused`() throws {
-        for parameters in [[], [0x04] + [UInt8](1...64), [0x20] + [UInt8](1...64), [0x00] + [UInt8](1...63), [0x00] + [UInt8](0...63)] {
+        for parameters in [[], [0x04] + [UInt8](1...64), [0x20] + [UInt8](1...64), [0x10] + [UInt8](1...127), [0x00] + [UInt8](1...63), [0x00] + [UInt8](0...63)] {
             let segment = try Self.segment(.quantizationTables, parameters)
             #expect(throws: ITU.T.T.`81`.Error.quantization(offset: 3)) { try ITU.T.T.`81`.Quantization.tables(segment) }
         }
@@ -35,6 +35,13 @@ import Testing
         #expect(tables.map(\.destination) == [1, 0])
         #expect(tables.map(\.code.symbols) == [[5, 6], [7, 8]])
         #expect(tables[0].code[6]?.bits == 0b10 && tables[0].code[6]?.length == 2)
+    }
+
+    @Test func `a huffman table without codes is read as empty`() throws {
+        let tables = try ITU.T.T.`81`.Entropy.tables(Self.segment(.huffmanTables, [0x11] + [UInt8](repeating: 0, count: 16)))
+
+        #expect(tables.map(\.destination) == [1])
+        #expect(tables.map(\.code.symbols) == [[]])
     }
 
     @Test func `a huffman table that is cut or has too many codes is refused`() throws {
@@ -76,6 +83,7 @@ import Testing
         let places = ITU.T.T.`81`.Zigzag.places
 
         #expect(places.sorted() == [Int](0..<64))
+        #expect(places.map { ITU.T.T.`81`.Zigzag.indices[$0] } == [Int](0..<64))
         for (previous, next) in zip(places, places.dropFirst()) {
             let (before, after) = (previous / 8 + previous % 8, next / 8 + next % 8)
             #expect(after == before || after == before + 1)
@@ -149,6 +157,7 @@ extension `ITU.T.T.81.Segment Tests` {
         #expect(try ITU.T.T.`81`.Scan.Header(Self.written(scan.segment)) == scan)
         #expect(ITU.T.T.`81`.Scan.Header(components: [], first: 0, last: 63, high: 0, low: 0) == nil)
         #expect(ITU.T.T.`81`.Scan.Header(components: selected, first: 0, last: 63, high: 16, low: 0) == nil)
+        #expect(ITU.T.T.`81`.Scan.Header(components: selected, first: 0, last: 63, high: 15, low: 14)?.high == 15)
         #expect(ITU.T.T.`81`.Scan.Header(components: selected + selected, first: 0, last: 63, high: 0, low: 0) == nil)
         #expect(throws: ITU.T.T.`81`.Frame.Header.Error.sampling(1)) { try ITU.T.T.`81`.Frame.Component(identifier: 1, horizontal: 5) }
         #expect(throws: ITU.T.T.`81`.Frame.Header.Error.quantizationTable(1)) { try ITU.T.T.`81`.Frame.Component(identifier: 1, quantizationTable: 4) }
@@ -183,6 +192,9 @@ extension `ITU.T.T.81.Segment Tests` {
         #expect(file == Array(Reference.grey.file.prefix(try #require(structure.scan))))
         #expect(throws: ITU.T.T.`81`.Error.length(offset: 0)) { try ITU.T.T.`81`.Segment(.comment, parameters: .init(repeating: 0, count: 65_534)) }
         #expect(throws: ITU.T.T.`81`.Error.length(offset: 0)) { try ITU.T.T.`81`.Segment(.endOfImage, parameters: [0]) }
-        #expect(try ITU.T.T.`81`.Segment(.comment, parameters: .init(repeating: 0, count: 65_533)).parameters.count == 65_533)
+        let longest = try ITU.T.T.`81`.Segment(.comment, parameters: .init(repeating: 0, count: 65_533))
+        var written: [UInt8] = []
+        longest.serialize(into: &written)
+        #expect(written.count == 65_537 && written.prefix(4) == [0xFF, 0xFE, 0xFF, 0xFF])
     }
 }

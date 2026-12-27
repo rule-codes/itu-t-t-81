@@ -31,6 +31,6 @@ extension ITU.T.T.`81`.Scan.Header {
 
 extension [ITU.T.T.`81`.Frame.Component] {
     var areInterleaved: Bool {
-        count == 1 || count <= 4 && reduce(0) { $0 + $1.blocks } <= 10
+        count == 1 || (2...4).contains(count) && reduce(0) { $0 &+ $1.blocks } <= 10
     }
 }

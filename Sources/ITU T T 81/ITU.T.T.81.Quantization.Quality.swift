@@ -22,7 +22,7 @@ extension ITU.T.T.`81`.Quantization {
         return Self(
             destination: destination,
             precision: 8,
-            steps: steps.map { UInt16(min(max((Int($0) * percent + 50) / 100, 1), 255)) }
+            steps: steps.map { UInt16(min(max((Int($0) &* percent &+ 50) / 100, 1), 255)) }
         )
     }
 }

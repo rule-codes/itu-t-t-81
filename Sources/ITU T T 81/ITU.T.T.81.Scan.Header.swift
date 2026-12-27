@@ -18,26 +18,17 @@ extension ITU.T.T.`81`.Scan {
 
 extension ITU.T.T.`81`.Scan.Header {
     public init(_ segment: ITU.T.T.`81`.Segment) throws(ITU.T.T.`81`.Error) {
-        let bytes = segment.parameters
-        guard let count = bytes.first, (1...4).contains(count), bytes.count == 4 + 2 * Int(count) else {
+        var rest = segment.parameters[...]
+        guard let count = rest.popFirst(), (1...4).contains(count), rest.count == 3 + 2 * Int(count) else {
             throw .scan(offset: segment.offset)
         }
-        let components = (0..<Int(count)).map { index in
-            ITU.T.T.`81`.Scan.Component(
-                identifier: bytes[1 + 2 * index],
-                dc: bytes[2 + 2 * index] >> 4,
-                ac: bytes[2 + 2 * index] & 0x0F
-            )
+        var components: [ITU.T.T.`81`.Scan.Component] = []
+        components.reserveCapacity(Int(count))
+        while components.count < count, let identifier = rest.popFirst(), let tables = rest.popFirst() {
+            components.append(ITU.T.T.`81`.Scan.Component(identifier: identifier, dc: tables >> 4, ac: tables & 0x0F))
         }
-        let end = 1 + 2 * Int(count)
-        guard
-            let header = Self(
-                components: components,
-                first: bytes[end],
-                last: bytes[end + 1],
-                high: bytes[end + 2] >> 4,
-                low: bytes[end + 2] & 0x0F
-            )
+        guard let first = rest.popFirst(), let last = rest.popFirst(), let bits = rest.popFirst(),
+            let header = Self(components: components, first: first, last: last, high: bits >> 4, low: bits & 0x0F)
         else { throw .scan(offset: segment.offset) }
         self = header
     }
@@ -53,7 +44,7 @@ extension ITU.T.T.`81`.Scan.Header {
         ITU.T.T.`81`.Segment(
             marker: .startOfScan,
             offset: 0,
-            parameters: [UInt8(components.count)] + components.flatMap { [$0.identifier, $0.dc << 4 | $0.ac] }
+            parameters: [UInt8(truncatingIfNeeded: components.count)] + components.flatMap { [$0.identifier, $0.dc << 4 | $0.ac] }
                 + [first, last, high << 4 | low]
         )
     }

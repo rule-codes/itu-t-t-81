@@ -61,5 +61,108 @@
                 Benchmark.consume(segment?.end)
             }
         }
+
+        struct Held {
+            let components: [ITU.T.T.`81`.Frame.Component]
+            let picture: ITU.T.T.`81`.Picture
+            let coefficients: ITU.T.T.`81`.Coefficients
+            let progressive: ITU.T.T.`81`.Encoding
+            let sequentialFile: [UInt8]
+            let progressiveFile: [UInt8]
+
+            init() throws {
+                let component = try ITU.T.T.`81`.Frame.Component(identifier: 1)
+                let plane = ITU.T.T.`81`.Picture.Plane(
+                    component: component,
+                    width: 16,
+                    height: 16,
+                    samples: (0..<256).map { UInt16($0) }
+                )
+                components = [component]
+                picture = try ITU.T.T.`81`.Picture(precision: 8, width: 16, height: 16, planes: [plane])
+                coefficients = try ITU.T.T.`81`.Coefficients(picture, quantization: [.luminance])
+                progressive = ITU.T.T.`81`.Encoding(.progressive(ITU.T.T.`81`.Scan.Header.script(for: components)))
+                sequentialFile = try coefficients.encoded()
+                progressiveFile = try coefficients.encoded(progressive)
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Coefficients.init(_:quantization:)`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Coefficients.init(_:quantization:)", expected: 4) {
+                do throws(ITU.T.T.`81`.Encoding.Error) {
+                    Benchmark.consume(try ITU.T.T.`81`.Coefficients(held.picture, quantization: [.luminance]))
+                } catch {}
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Coefficients.picture`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Coefficients.picture", expected: 2) {
+                Benchmark.consume(held.coefficients.picture)
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Picture.sampled(_:)`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Picture.sampled(_:)", expected: 4) {
+                do throws(ITU.T.T.`81`.Picture.Error) {
+                    Benchmark.consume(try held.picture.sampled(held.components))
+                } catch {}
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Coefficients.turned(_:)`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Coefficients.turned(_:)", expected: 3) {
+                do throws(ITU.T.T.`81`.Encoding.Error) {
+                    Benchmark.consume(try held.coefficients.turned(.right))
+                } catch {}
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Coefficients.encoded(_:) sequential`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Coefficients.encoded(_:) sequential", expected: 45) {
+                do throws(ITU.T.T.`81`.Encoding.Error) {
+                    Benchmark.consume(try held.coefficients.encoded())
+                } catch {}
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Coefficients.encoded(_:) progressive`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Coefficients.encoded(_:) progressive", expected: 142) {
+                do throws(ITU.T.T.`81`.Encoding.Error) {
+                    Benchmark.consume(try held.coefficients.encoded(held.progressive))
+                } catch {}
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Coefficients.init(decoding:limit:) sequential`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Coefficients.init(decoding:limit:) sequential", expected: 30) {
+                do throws(ITU.T.T.`81`.Error) {
+                    Benchmark.consume(try ITU.T.T.`81`.Coefficients(decoding: held.sequentialFile))
+                } catch {}
+            }
+        }
+
+        @Test
+        func `ITU.T.T.81.Coefficients.init(decoding:limit:) progressive`() throws {
+            let held = try Held()
+            Self.record("ITU.T.T.`81`.Coefficients.init(decoding:limit:) progressive", expected: 77) {
+                do throws(ITU.T.T.`81`.Error) {
+                    Benchmark.consume(try ITU.T.T.`81`.Coefficients(decoding: held.progressiveFile))
+                } catch {}
+            }
+        }
     }
 #endif

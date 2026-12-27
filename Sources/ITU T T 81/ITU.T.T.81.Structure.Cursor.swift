@@ -1,33 +1,29 @@
 extension ITU.T.T.`81`.Structure {
-    struct Cursor<Bytes: Swift.Collection<UInt8>> {
-        let bytes: Bytes
-        var index: Bytes.Index
-        var offset: Int
+    struct Cursor {
+        let bytes: [UInt8]
+        var offset = 0
 
-        init(_ bytes: Bytes) {
+        init(_ bytes: [UInt8]) {
             self.bytes = bytes
-            self.index = bytes.startIndex
-            self.offset = 0
         }
     }
 }
 
 extension ITU.T.T.`81`.Structure.Cursor {
     mutating func next() -> UInt8? {
-        guard index != bytes.endIndex else { return nil }
-        defer {
-            index = bytes.index(after: index)
-            offset += 1
-        }
-        return bytes[index]
+        guard let byte = bytes.byte(at: offset) else { return nil }
+        offset &+= 1
+        return byte
     }
 
     mutating func take(_ count: Int) -> [UInt8] {
-        let end = bytes.index(index, offsetBy: count, limitedBy: bytes.endIndex) ?? bytes.endIndex
-        let taken = Array(bytes[index..<end])
-        index = end
-        offset += taken.count
+        let taken = Array(bytes.dropFirst(offset).prefix(count))
+        offset &+= taken.count
         return taken
+    }
+
+    mutating func seek(to place: Int) {
+        offset = place
     }
 }
 
@@ -41,7 +37,7 @@ extension ITU.T.T.`81`.Structure.Cursor {
             guard let byte = next() else { throw .truncated(offset: offset) }
             code = byte
         }
-        let place = offset - 1
+        let place = offset &- 1
         guard let marker = ITU.T.T.`81`.Marker(rawValue: code) else {
             throw .expectedMarker(offset: start)
         }
@@ -58,9 +54,8 @@ extension ITU.T.T.`81`.Structure.Cursor {
     }
 }
 
-extension ITU.T.T.`81`.Structure.Cursor where Bytes == [UInt8] {
-    mutating func seek(to place: Int) {
-        index = place
-        offset = place
+extension [UInt8] {
+    func byte(at place: Int) -> UInt8? {
+        place < count ? self[place] : nil
     }
 }

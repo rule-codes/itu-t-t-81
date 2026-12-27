@@ -63,6 +63,8 @@ import Testing
         #expect(structure.segments.last?.marker == .endOfImage)
         #expect(structure.frame == nil)
         #expect(structure.scan == nil)
+        #expect(structure.segments.first?.end == 2)
+        #expect(structure.segments.last?.end == bytes.count)
         #expect(throws: ITU.T.T.`81`.Error.missingFrameHeader) { try ITU.T.T.`81`.Frame.Header(parsing: bytes) }
     }
 

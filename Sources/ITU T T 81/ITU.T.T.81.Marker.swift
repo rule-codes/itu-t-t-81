@@ -111,7 +111,7 @@ extension ITU.T.T.`81`.Marker: CustomStringConvertible {
         case 0xDE: return "DHP"
         case 0xDF: return "EXP"
         case 0xFE: return "COM"
-        case 0xF0...0xFD: return "JPG\(rawValue - 0xF0)"
+        case 0xF0...0xFD: return "JPG\(rawValue & 0x0F)"
         default: return "RES"
         }
     }

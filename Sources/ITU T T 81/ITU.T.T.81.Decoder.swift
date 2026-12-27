@@ -7,11 +7,12 @@ extension ITU.T.T.`81` {
         let bytes: [UInt8]
         let structure: Structure
         let frame: Frame.Header
-        let height: Int
+        let extent: ITU.T.T.`81`.Extent
+        let units: ITU.T.T.`81`.Extent
         var components: [Component]
-        var quantization = [[UInt16]?](repeating: nil, count: 4)
-        var dc = [Huffman.Table?](repeating: nil, count: 4)
-        var ac = [Huffman.Table?](repeating: nil, count: 4)
+        var quantization = [UInt8: [UInt16]](minimumCapacity: 4)
+        var dc = [UInt8: Huffman.Table](minimumCapacity: 4)
+        var ac = [UInt8: Huffman.Table](minimumCapacity: 4)
         var interval = 0
     }
 }
@@ -21,30 +22,29 @@ extension ITU.T.T.`81`.Decoder {
         let structure = try ITU.T.T.`81`.Structure(parsing: bytes)
         for segment in structure.segments { try Self.check(segment) }
         guard let frame = structure.frame else { throw .missingFrameHeader }
-        let height = if let height = frame.height { Int(height) } else { try Self.lines(bytes, after: structure) }
-        let across = frame.components.reduce(1) { max($0, Int($1.horizontal)) }
-        let down = frame.components.reduce(1) { max($0, Int($1.vertical)) }
-        let units = (
-            across: (Int(frame.width) + 8 * across - 1) / (8 * across),
-            down: (height + 8 * down - 1) / (8 * down)
-        )
-        let blocks = frame.components.reduce(0) { $0 + Int($1.horizontal) * Int($1.vertical) }
-        let samples = Int64(units.across) * Int64(units.down) * Int64(blocks) * 64
-        guard Cardinal(UInt(clamping: samples)) <= limit else { throw .size(Int(clamping: samples)) }
+        let height = if let height = frame.height { height } else { try Self.lines(bytes, after: structure, in: frame) }
+        let extent = ITU.T.T.`81`.Extent(width: frame.width, height: height)
+        let sampling = ITU.T.T.`81`.Sampling(frame.components)
+        let units = extent.units(in: sampling)
+        let blocks = frame.components.reduce(0) { $0 &+ $1.blocks }
+        let samples = Int64(units.width) * Int64(units.height) &* Int64(blocks) &* 64
+        guard Int(exactly: samples) != nil, Cardinal(UInt(clamping: samples)) <= limit else {
+            throw .size(Int(clamping: samples))
+        }
         self.init(
             bytes: bytes,
             structure: structure,
             frame: frame,
-            height: height,
+            extent: extent,
+            units: units,
             components: frame.components.map { component in
-                let (horizontal, vertical) = (Int(component.horizontal), Int(component.vertical))
-                let stride = units.across * horizontal
+                let count =
+                    Int(units.width) * Int(component.horizontal) * Int(units.height) * Int(component.vertical) * 64
                 return Component(
                     frame: component,
-                    width: component.width(of: Int(frame.width), across: across),
-                    height: component.height(of: height, down: down),
-                    stride: stride,
-                    coefficients: [Int16](repeating: 0, count: stride * units.down * vertical * 64)
+                    extent: extent.part(of: component, in: sampling),
+                    units: units.width,
+                    coefficients: [Int16](repeating: 0, count: count)
                 )
             }
         )
@@ -58,23 +58,27 @@ extension ITU.T.T.`81`.Decoder {
         else { throw .unsupported(marker, offset: segment.offset) }
     }
 
-    static func lines(_ bytes: [UInt8], after structure: ITU.T.T.`81`.Structure) throws(ITU.T.T.`81`.Error) -> Int {
-        guard let start = structure.scan else { throw .missingScan(structure.frame?.components.first?.identifier ?? 0) }
+    static func lines(
+        _ bytes: [UInt8],
+        after structure: ITU.T.T.`81`.Structure,
+        in frame: ITU.T.T.`81`.Frame.Header
+    ) throws(ITU.T.T.`81`.Error) -> UInt16 {
+        guard let start = structure.scan else { throw .missingScan(frame.components.first?.identifier ?? 0) }
         var position = start
-        while position + 1 < bytes.count {
-            if bytes[position] == 0xFF, bytes[position + 1] == 0xFF {
-                position += 1
-            } else if bytes[position] == 0xFF, bytes[position + 1] != 0, !(0xD0...0xD7).contains(bytes[position + 1]) {
+        while let byte = bytes.byte(at: position), let next = bytes.byte(at: position &+ 1) {
+            if byte == 0xFF, next == 0xFF {
+                position &+= 1
+            } else if byte == 0xFF, next != 0, !(0xD0...0xD7).contains(next) {
                 break
             } else {
-                position += bytes[position] == 0xFF ? 2 : 1
+                position &+= byte == 0xFF ? 2 : 1
             }
         }
         var cursor = ITU.T.T.`81`.Structure.Cursor(bytes)
         cursor.seek(to: position)
         let segment = try cursor.segment()
         guard segment.marker == .numberOfLines else { throw .lines(offset: segment.offset) }
-        return Int(try ITU.T.T.`81`.Lines(segment).count)
+        return try ITU.T.T.`81`.Lines(segment).count
     }
 }
 
@@ -102,15 +106,15 @@ extension ITU.T.T.`81`.Decoder {
         switch segment.marker {
         case .quantizationTables:
             for table in try ITU.T.T.`81`.Quantization.tables(segment) {
-                quantization[Int(table.destination)] = table.steps
+                quantization[table.destination] = table.steps
             }
 
         case .huffmanTables:
             for table in try ITU.T.T.`81`.Entropy.tables(segment) {
                 let lookup = Huffman.Table(table.code, order: .msb)
                 switch table.kind {
-                case .dc: dc[Int(table.destination)] = lookup
-                case .ac: ac[Int(table.destination)] = lookup
+                case .dc: dc[table.destination] = lookup
+                case .ac: ac[table.destination] = lookup
                 }
             }
 
@@ -118,7 +122,7 @@ extension ITU.T.T.`81`.Decoder {
             interval = Int(try ITU.T.T.`81`.Restart(segment).interval)
 
         case .numberOfLines:
-            guard try Int(ITU.T.T.`81`.Lines(segment).count) == height else { throw .lines(offset: segment.offset) }
+            guard try ITU.T.T.`81`.Lines(segment).count == extent.height else { throw .lines(offset: segment.offset) }
 
         case .startOfScan:
             return try scan(segment)
@@ -132,8 +136,7 @@ extension ITU.T.T.`81`.Decoder {
     var coefficients: ITU.T.T.`81`.Coefficients {
         ITU.T.T.`81`.Coefficients(
             precision: frame.precision,
-            width: Int(frame.width),
-            height: height,
+            extent: extent,
             planes: components.map(\.plane)
         )
     }

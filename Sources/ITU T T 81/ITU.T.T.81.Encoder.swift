@@ -4,9 +4,9 @@ extension ITU.T.T.`81` {
     struct Encoder {
         let coefficients: Coefficients
         let frame: [Frame.Component]
-        let indices: [UInt8: Int]
+        let planes: [UInt8: Coefficients.Plane]
         let interval: Int
-        let units: (across: Int, down: Int)
+        let units: Extent
         var writer = Writer()
     }
 }
@@ -14,17 +14,12 @@ extension ITU.T.T.`81` {
 extension ITU.T.T.`81`.Encoder {
     init(_ coefficients: ITU.T.T.`81`.Coefficients, restart: ITU.T.T.`81`.Restart?) {
         let frame = coefficients.planes.map(\.component)
-        let across = 8 * frame.reduce(1) { max($0, Int($1.horizontal)) }
-        let down = 8 * frame.reduce(1) { max($0, Int($1.vertical)) }
         self.init(
             coefficients: coefficients,
             frame: frame,
-            indices: Dictionary(uniqueKeysWithValues: zip(frame.map(\.identifier), frame.indices)),
+            planes: coefficients.planes.reduce(into: Dictionary(minimumCapacity: frame.count)) { $0[$1.component.identifier] = $1 },
             interval: Int(restart?.interval ?? 0),
-            units: (
-                across: (coefficients.width + across - 1) / across,
-                down: (coefficients.height + down - 1) / down
-            )
+            units: coefficients.extent.units(in: ITU.T.T.`81`.Sampling(frame))
         )
     }
 
@@ -43,17 +38,17 @@ extension ITU.T.T.`81`.Encoder {
             switch tables {
             case .example:
                 let used = Set(frame.map(\.destination))
-                try use(ITU.T.T.`81`.Entropy.examples.filter { used.contains($0.destination) })
+                use(ITU.T.T.`81`.Entropy.examples.filter { used.contains($0.destination) })
 
             case .fitted:
-                try use(fitted(to: scans))
+                use(try fitted(to: scans))
             }
             for scan in scans { try write(scan) }
 
         case .progressive(let script):
             try check(script)
             for scan in script {
-                try use(fitted(to: [scan]))
+                use(try fitted(to: [scan]))
                 try write(scan)
             }
         }
@@ -70,10 +65,10 @@ extension ITU.T.T.`81`.Encoder {
             }
         do throws(ITU.T.T.`81`.Frame.Header.Error) {
             return try ITU.T.T.`81`.Frame.Header(
-                marker: .init(unchecked: 0xC0 + number),
+                marker: .init(unchecked: 0xC0 | number),
                 precision: coefficients.precision,
-                height: UInt16(coefficients.height),
-                width: UInt16(coefficients.width),
+                height: coefficients.extent.height,
+                width: coefficients.extent.width,
                 components: frame
             )
         } catch {
@@ -95,49 +90,56 @@ extension ITU.T.T.`81`.Encoder {
                 throw .quantization(component.identifier)
             }
         }
-        do throws(ITU.T.T.`81`.Error) {
-            return try ITU.T.T.`81`.Quantization.segment(tables)
-        } catch {
-            throw .frame(.components(0))
-        }
+        return ITU.T.T.`81`.Segment(
+            marker: .quantizationTables,
+            offset: 0,
+            parameters: ITU.T.T.`81`.Quantization.parameters(tables)
+        )
     }
 
     func check(_ script: [ITU.T.T.`81`.Scan.Header]) throws(ITU.T.T.`81`.Encoding.Error) {
-        var lows = [[UInt8?]](repeating: .init(repeating: nil, count: 64), count: frame.count)
+        var lows: [Place: UInt8] = [:]
+        lows.reserveCapacity(frame.count &* 64)
+        let positions = frame.enumerated().reduce(
+            into: [UInt8: (offset: Int, element: ITU.T.T.`81`.Frame.Component)](minimumCapacity: frame.count)
+        ) { $0[$1.element.identifier] = $1 }
         for (place, scan) in script.enumerated() {
             guard scan.fits(.progressive) else { throw .script(place) }
-            let indices = scan.components.compactMap { indices[$0.identifier] }
-            guard indices.count == scan.components.count, indices == indices.sorted(),
-                indices.map({ frame[$0] }).areInterleaved
-            else { throw .script(place) }
-            for index in indices {
-                guard scan.first == 0 || lows[index][0] != nil else { throw .script(place) }
-                for coefficient in Int(scan.first)...Int(scan.last) {
-                    guard scan.high == lows[index][coefficient] ?? 0, scan.high > 0 || lows[index][coefficient] == nil
-                    else { throw .script(place) }
-                    lows[index][coefficient] = scan.low
+            var selected: [ITU.T.T.`81`.Frame.Component] = []
+            selected.reserveCapacity(scan.components.count)
+            var last = -1
+            for component in scan.components {
+                guard let held = positions[component.identifier], held.offset > last else { throw .script(place) }
+                last = held.offset
+                selected.append(held.element)
+            }
+            guard selected.areInterleaved else { throw .script(place) }
+            for identifier in selected.lazy.map(\.identifier) {
+                guard scan.first == 0 || lows[Place(identifier, 0)] != nil else { throw .script(place) }
+                for coefficient in stride(from: scan.first, through: scan.last, by: 1) {
+                    let low = lows.updateValue(scan.low, forKey: Place(identifier, coefficient))
+                    guard scan.high == low ?? 0, scan.high > 0 || low == nil else { throw .script(place) }
                 }
             }
         }
-        guard lows.allSatisfy({ $0.allSatisfy { $0 == 0 } }) else { throw .script(script.count) }
+        guard lows.count == frame.count &* 64, lows.values.allSatisfy({ $0 == 0 }) else {
+            throw .script(script.count)
+        }
     }
 
     func fitted(
         to scans: [ITU.T.T.`81`.Scan.Header]
     ) throws(ITU.T.T.`81`.Encoding.Error) -> [ITU.T.T.`81`.Entropy] {
         var counter = self
-        counter.writer = Writer(counting: true)
+        counter.writer = Writer(frequencies: [UInt64](repeating: 0, count: 2048))
         for scan in scans { try counter.write(scan) }
         return try counter.writer.tables()
     }
 
-    mutating func use(_ tables: [ITU.T.T.`81`.Entropy]) throws(ITU.T.T.`81`.Encoding.Error) {
-        guard let first = tables.first else { return }
-        do throws(ITU.T.T.`81`.Error) {
-            writer.append([try ITU.T.T.`81`.Entropy.segment(tables)])
-        } catch {
-            throw .entropy(first.kind, first.destination)
-        }
+    mutating func use(_ tables: [ITU.T.T.`81`.Entropy]) {
+        guard !tables.isEmpty else { return }
+        let parameters = ITU.T.T.`81`.Entropy.parameters(tables)
+        writer.append([.init(marker: .huffmanTables, offset: 0, parameters: parameters)])
         writer.use(tables)
     }
 }

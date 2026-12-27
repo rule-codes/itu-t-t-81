@@ -35,10 +35,6 @@ extension ITU.T.T.`81`.Frame.Component {
         Self(unchecked: identifier, horizontal: vertical, vertical: horizontal, quantizationTable: quantizationTable)
     }
 
-    func width(of width: Int, across: Int) -> Int { (width * Int(horizontal) + across - 1) / across }
-
-    func height(of height: Int, down: Int) -> Int { (height * Int(vertical) + down - 1) / down }
-
     var destination: UInt8 { min(quantizationTable, 1) }
 
     var blocks: Int { Int(horizontal) * Int(vertical) }

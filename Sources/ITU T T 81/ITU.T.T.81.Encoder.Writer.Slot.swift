@@ -6,5 +6,12 @@ extension ITU.T.T.`81`.Encoder.Writer {
 }
 
 extension ITU.T.T.`81`.Encoder.Writer.Slot {
-    var start: Int { (kind == .dc ? 0 : 1024) + Int(destination) * 256 }
+    var start: Int {
+        switch kind {
+        case .dc: Int(destination) * 256
+        case .ac: 1024 + Int(destination) * 256
+        }
+    }
+
+    func place(of symbol: Int) -> Int { start &+ symbol }
 }

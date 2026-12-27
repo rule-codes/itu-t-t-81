@@ -26,39 +26,65 @@ extension ITU.T.T.`81`.Picture.Plane {
         )
     }
 
-    func stretched(width: Int, height: Int) -> Self {
-        guard width != self.width || height != self.height else { return self }
-        var stretched: [UInt16] = []
-        stretched.reserveCapacity(width * height)
-        for row in 0..<height {
-            let start = row * self.height / height * self.width
-            for column in 0..<width {
-                stretched.append(samples[start + column * self.width / width])
-            }
-        }
-        return Self(unchecked: component, width: width, height: height, samples: stretched)
+    func sample(_ place: Int) -> UInt16 {
+        samples[place]
     }
 
-    func averaged(as component: ITU.T.T.`81`.Frame.Component, across: Int, down: Int) -> Self {
-        let (horizontal, vertical) = (Int(component.horizontal), Int(component.vertical))
-        let columns = component.width(of: width, across: across)
-        let rows = component.height(of: height, down: down)
-        guard columns != width || rows != height else {
-            return Self(unchecked: component, width: width, height: height, samples: samples)
+    func stretched(to extent: ITU.T.T.`81`.Extent) -> Self {
+        let across = Int(extent.width)
+        let down = Int(extent.height)
+        guard width != across || height != down else { return self }
+        var stretched: [UInt16] = []
+        stretched.reserveCapacity(across * down)
+        var (line, lines) = (0, 0)
+        for _ in 0..<down {
+            var (place, places) = (0, 0)
+            for _ in 0..<across {
+                stretched.append(sample(line &* width &+ place))
+                places &+= width
+                if places >= across {
+                    places &-= across
+                    place &+= 1
+                }
+            }
+            lines &+= height
+            if lines >= down {
+                lines &-= down
+                line &+= 1
+            }
+        }
+        return Self(unchecked: component, width: across, height: down, samples: stretched)
+    }
+
+    func averaged(
+        as component: ITU.T.T.`81`.Frame.Component,
+        from extent: ITU.T.T.`81`.Extent,
+        in sampling: ITU.T.T.`81`.Sampling
+    ) -> Self {
+        let part = extent.part(of: component, in: sampling)
+        let columns = Int(part.width)
+        let rows = Int(part.height)
+        guard part != extent else {
+            return Self(unchecked: component, width: columns, height: rows, samples: samples)
         }
         var averaged: [UInt16] = []
         averaged.reserveCapacity(columns * rows)
         for row in 0..<rows {
-            let lines = (row * down / vertical)..<min(((row + 1) * down + vertical - 1) / vertical, height)
+            let lines = ITU.T.T.`81`.Sampling.span(row, sampling.down, by: component.vertical, limit: extent.height)
             for column in 0..<columns {
-                let places =
-                    (column * across / horizontal)..<min(((column + 1) * across + horizontal - 1) / horizontal, width)
+                let places = ITU.T.T.`81`.Sampling.span(
+                    column,
+                    sampling.across,
+                    by: component.horizontal,
+                    limit: extent.width
+                )
                 var sum = 0
                 for line in lines {
-                    for place in places { sum += Int(samples[line * width + place]) }
+                    let start = line &* self.width
+                    for place in places { sum &+= Int(sample(start &+ place)) }
                 }
-                let count = lines.count * places.count
-                averaged.append(UInt16((sum + count / 2) / count))
+                let count = UInt32(truncatingIfNeeded: lines.count &* places.count)
+                averaged.append(UInt16(truncatingIfNeeded: (UInt32(truncatingIfNeeded: sum) &+ count / 2) / count))
             }
         }
         return Self(unchecked: component, width: columns, height: rows, samples: averaged)

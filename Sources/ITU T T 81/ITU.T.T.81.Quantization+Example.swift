@@ -27,7 +27,7 @@ extension ITU.T.T.`81`.Quantization {
         destination: 1
     )
 
-    init(example steps: [UInt16], destination: UInt8) {
-        self.init(destination: destination, precision: 8, steps: ITU.T.T.`81`.Zigzag.places.map { steps[$0] })
+    init(example steps: InlineArray<64, UInt16>, destination: UInt8) {
+        self.init(destination: destination, precision: 8, steps: (0..<64).map { steps[Int(ITU.T.T.`81`.Zigzag.order[$0]) & 63] })
     }
 }

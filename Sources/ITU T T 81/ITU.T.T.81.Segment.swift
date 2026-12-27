@@ -16,12 +16,12 @@ extension ITU.T.T.`81`.Segment {
         marker.serialize(into: &bytes)
         guard !marker.isStandalone else { return }
         let length = parameters.count + 2
-        bytes.append(UInt8(length >> 8))
+        bytes.append(UInt8(truncatingIfNeeded: length >> 8))
         bytes.append(UInt8(length & 0xFF))
         bytes += parameters
     }
 
     public var end: Int {
-        marker.isStandalone ? offset + 1 : offset + 3 + parameters.count
+        marker.isStandalone ? offset &+ 1 : offset &+ 3 &+ parameters.count
     }
 }

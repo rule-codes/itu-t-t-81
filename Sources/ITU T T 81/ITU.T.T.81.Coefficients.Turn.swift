@@ -11,61 +11,64 @@ extension ITU.T.T.`81`.Coefficients {
         let isUpright = turn == .half
         let isWide = turn != .right
         let isHigh = turn != .left
+        let sampling = ITU.T.T.`81`.Sampling(planes.lazy.map(\.component))
         for plane in planes {
-            guard !isWide || plane.isWhole(width, by: \.horizontal, among: planes),
-                !isHigh || plane.isWhole(height, by: \.vertical, among: planes)
-            else { throw .turn(plane.component.identifier) }
+            let component = plane.component
+            guard !isWide || extent.width.isWhole(for: component.horizontal, in: sampling.across),
+                !isHigh || extent.height.isWhole(for: component.vertical, in: sampling.down)
+            else { throw .turn(component.identifier) }
         }
         return Self(
             precision: precision,
-            width: isUpright ? width : height,
-            height: isUpright ? height : width,
+            extent: isUpright ? extent : extent.transposed,
             planes: planes.map { $0.turned(turn) }
         )
     }
 }
 
-extension ITU.T.T.`81`.Coefficients.Plane {
-    func isWhole(_ size: Int, by factor: KeyPath<ITU.T.T.`81`.Frame.Component, UInt8>, among planes: [Self]) -> Bool {
-        let largest = planes.reduce(1) { max($0, Int($1.component[keyPath: factor])) }
-        return (size * Int(component[keyPath: factor])).isMultiple(of: 8 * largest)
+extension UInt16 {
+    func isWhole(for factor: UInt8, in whole: UInt8) -> Bool {
+        (Int(self) * Int(factor)).isMultiple(of: 8 * Int(whole))
     }
+}
 
+extension ITU.T.T.`81`.Coefficients.Plane {
     func turned(_ turn: ITU.T.T.`81`.Coefficients.Turn) -> Self {
         let isUpright = turn == .half
-        let sources = (0..<64).map { index in
-            let place = ITU.T.T.`81`.Zigzag.places[index]
-            let source = isUpright ? place : place % 8 * 8 + place / 8
-            let isNegated =
+        var sources = InlineArray<64, UInt8>(repeating: 0)
+        var signs = InlineArray<64, Int16>(repeating: 1)
+        for index in 0..<64 {
+            let place = Int(ITU.T.T.`81`.Zigzag.order[index])
+            let source = isUpright ? place : place % 8 * 8 &+ place / 8
+            let isEven =
                 switch turn {
-                case .right: !(source / 8).isMultiple(of: 2)
-                case .half: !(source / 8 + source % 8).isMultiple(of: 2)
-                case .left: !(source % 8).isMultiple(of: 2)
+                case .right: (source / 8).isMultiple(of: 2)
+                case .half: (source / 8 &+ source % 8).isMultiple(of: 2)
+                case .left: (source % 8).isMultiple(of: 2)
                 }
-            return (index: ITU.T.T.`81`.Zigzag.indices[source], isNegated: isNegated)
+            sources[index] = ITU.T.T.`81`.Zigzag.reverse[source & 63]
+            signs[index] = isEven ? 1 : -1
         }
         let (across, down) = isUpright ? (columns, rows) : (rows, columns)
         var turned: [Int16] = []
         turned.reserveCapacity(values.count)
-        for row in 0..<down {
-            for column in 0..<across {
+        for row in stride(from: 0, to: down, by: 1) {
+            for column in stride(from: 0, to: across, by: 1) {
                 let block =
                     switch turn {
-                    case .right: (rows - 1 - column) * columns + row
-                    case .half: (rows - 1 - row) * columns + columns - 1 - column
-                    case .left: column * columns + columns - 1 - row
+                    case .right: (rows &- 1 &- column) &* columns &+ row
+                    case .half: (rows &- 1 &- row) &* columns &+ columns &- 1 &- column
+                    case .left: column &* columns &+ columns &- 1 &- row
                     }
-                for source in sources {
-                    let value = values[block * 64 + source.index]
-                    turned.append(source.isNegated ? 0 &- value : value)
+                for index in 0..<64 {
+                    turned.append(level(Int(sources[index]), of: block) &* signs[index])
                 }
             }
         }
         return Self(
             component: isUpright ? component : component.transposed,
-            width: isUpright ? width : height,
-            height: isUpright ? height : width,
-            steps: isUpright ? steps : sources.map { steps[$0.index] },
+            extent: isUpright ? extent : extent.transposed,
+            steps: isUpright ? steps : (0..<64).map { Self.step(Int(sources[$0]), of: steps) },
             values: turned
         )
     }

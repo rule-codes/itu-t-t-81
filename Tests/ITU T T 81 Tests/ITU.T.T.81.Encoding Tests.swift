@@ -208,6 +208,58 @@ extension `ITU.T.T.81.Encoding Tests` {
         }
     }
 
+    @Test func `a scan of a script holds at most ten blocks a unit`() throws {
+        func written(_ sampling: [(UInt8, UInt8)]) throws -> [UInt8] {
+            let picture = try Self.picture(width: 32, height: 16, sampling: sampling)
+            let coefficients = try ITU.T.T.`81`.Coefficients(picture, quantization: Self.quality(95))
+            let rest = try [1, 2].map { try Self.scan((1, 63), 0, 0, of: [$0]) }
+            return try coefficients.encoded(
+                ITU.T.T.`81`.Encoding(.progressive([Self.scan((0, 0), 0, 0, of: [1, 2])] + rest))
+            )
+        }
+
+        #expect(throws: Never.self) { try written([(4, 2), (2, 1)]) }
+        #expect(throws: ITU.T.T.`81`.Encoding.Error.script(0)) { try written([(4, 2), (3, 1)]) }
+    }
+
+    @Test func `a component named twice in a scan is refused`() throws {
+        let coefficients = try ITU.T.T.`81`.Coefficients(Self.picture(width: 8, height: 8), quantization: Self.quality(95))
+        let component = coefficients.planes[0].component
+        let script = ITU.T.T.`81`.Scan.Header.script(for: [component, component])
+
+        #expect(throws: ITU.T.T.`81`.Encoding.Error.script(0)) {
+            try coefficients.encoded(ITU.T.T.`81`.Encoding(.progressive(script)))
+        }
+    }
+
+    @Test func `a script for no components has no scans`() throws {
+        let coefficients = try ITU.T.T.`81`.Coefficients(Self.picture(width: 8, height: 8), quantization: Self.quality(95))
+        let script = ITU.T.T.`81`.Scan.Header.script(for: coefficients.planes.map(\.component))
+        let none = ITU.T.T.`81`.Scan.Header.script(for: [])
+
+        #expect(none.isEmpty)
+        #expect(
+            try coefficients.encoded(ITU.T.T.`81`.Encoding(.progressive(script + none)))
+                == coefficients.encoded(ITU.T.T.`81`.Encoding(.progressive(script)))
+        )
+    }
+
+    @Test(arguments: [(65_535, 1), (1, 65_535)])
+    func `the longest edges are sampled written and read back`(width: Int, height: Int) throws {
+        for sampling in [[(1, 1)], [(4, 1), (1, 4)], [(3, 3), (1, 1)]] as [[(UInt8, UInt8)]] {
+            let picture = try Self.picture(width: width, height: height, sampling: sampling)
+            let coefficients = try ITU.T.T.`81`.Coefficients(picture, quantization: Self.quality(90))
+            for process in Self.processes(for: coefficients) {
+                let file = try coefficients.encoded(ITU.T.T.`81`.Encoding(process, restart: ITU.T.T.`81`.Restart(interval: 5)))
+                #expect(try ITU.T.T.`81`.Coefficients(decoding: file) == coefficients)
+            }
+            for (level, plane) in zip(picture.level.planes, picture.planes) {
+                let expected = (0..<65_535).map { plane.samples[$0 * plane.samples.count / 65_535] }
+                #expect(level.samples == expected)
+            }
+        }
+    }
+
     @Test func `a long run of empty blocks is counted in one code`() throws {
         let plane = ITU.T.T.`81`.Picture.Plane(
             component: try ITU.T.T.`81`.Frame.Component(identifier: 1),
@@ -217,11 +269,14 @@ extension `ITU.T.T.81.Encoding Tests` {
         )
         let picture = try ITU.T.T.`81`.Picture(precision: 8, width: 1600, height: 1320, planes: [plane])
         let coefficients = try ITU.T.T.`81`.Coefficients(picture, quantization: [.luminance])
-        let script = try [Self.scan((0, 0), 0, 0), Self.scan((1, 63), 0, 0)]
-        let file = try coefficients.encoded(ITU.T.T.`81`.Encoding(.progressive(script)))
+        let whole = try [Self.scan((0, 0), 0, 0), Self.scan((1, 63), 0, 0)]
+        let refined = try [Self.scan((0, 0), 0, 0), Self.scan((1, 63), 0, 1), Self.scan((1, 63), 1, 0)]
 
         #expect(coefficients.planes[0].columns * coefficients.planes[0].rows > 0x7FFF)
-        #expect(try ITU.T.T.`81`.Coefficients(decoding: file) == coefficients)
+        for script in [whole, refined] {
+            let file = try coefficients.encoded(ITU.T.T.`81`.Encoding(.progressive(script)))
+            #expect(try ITU.T.T.`81`.Coefficients(decoding: file) == coefficients)
+        }
     }
 
     @Test func `a progressive picture has at most four components`() throws {
@@ -241,6 +296,16 @@ extension `ITU.T.T.81.Encoding Tests` {
         #expect(throws: ITU.T.T.`81`.Encoding.Error.quantization(2)) {
             try ITU.T.T.`81`.Coefficients(picture, quantization: [.luminance, wide]).encoded()
         }
+    }
+
+    @Test func `components whose table changed between their scans cannot share it again`() throws {
+        let start = `ITU.T.T.81.Picture Tests`.grey([(1, 0x11, 0), (2, 0x11, 0)])
+        let table = Fixture.segment(0xDB, [0x00] + [UInt8](repeating: 2, count: 64))
+        let file = start + Fixture.scan([1]) + [0x3F] + table + Fixture.scan([2]) + [0x3F] + Fixture.endOfImage
+        let coefficients = try ITU.T.T.`81`.Coefficients(decoding: file)
+
+        #expect(coefficients.planes.map(\.steps) == [1, 2].map { [UInt16](repeating: $0, count: 64) })
+        #expect(throws: ITU.T.T.`81`.Encoding.Error.quantization(2)) { try coefficients.encoded() }
     }
 
     @Test func `a coefficient too large for eight bits is refused`() throws {

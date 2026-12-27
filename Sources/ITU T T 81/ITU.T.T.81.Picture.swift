@@ -3,17 +3,21 @@ public import Cardinal
 extension ITU.T.T.`81` {
     public struct Picture: Hashable, Sendable {
         public let precision: UInt8
-        public let width: Int
-        public let height: Int
+        let extent: ITU.T.T.`81`.Extent
         public let planes: [Plane]
 
-        init(unchecked precision: UInt8, width: Int, height: Int, planes: [Plane]) {
+        init(unchecked precision: UInt8, extent: ITU.T.T.`81`.Extent, planes: [Plane]) {
             self.precision = precision
-            self.width = width
-            self.height = height
+            self.extent = extent
             self.planes = planes
         }
     }
+}
+
+extension ITU.T.T.`81`.Picture {
+    public var width: Int { Int(extent.width) }
+
+    public var height: Int { Int(extent.height) }
 }
 
 extension ITU.T.T.`81`.Picture {
@@ -25,44 +29,39 @@ extension ITU.T.T.`81`.Picture {
     }
 
     public init(precision: UInt8, width: Cardinal, height: Cardinal, planes: [Plane]) throws(Error) {
-        let (width, height) = (Int(clamping: width), Int(clamping: height))
         guard precision == 8 || precision == 12 else { throw .precision(precision) }
-        guard (1...65_535).contains(width), (1...65_535).contains(height) else { throw .size }
+        guard let width = UInt16(exactly: Int(clamping: width)), width > 0,
+            let height = UInt16(exactly: Int(clamping: height)), height > 0
+        else { throw .size }
         guard (1...255).contains(planes.count), Set(planes.map(\.component.identifier)).count == planes.count else {
             throw .components
         }
-        let across = planes.reduce(1) { max($0, Int($1.component.horizontal)) }
-        let down = planes.reduce(1) { max($0, Int($1.component.vertical)) }
+        let extent = ITU.T.T.`81`.Extent(width: width, height: height)
+        let sampling = ITU.T.T.`81`.Sampling(planes.lazy.map(\.component))
         for plane in planes {
             let component = plane.component
-            guard plane.width == component.width(of: width, across: across),
-                plane.height == component.height(of: height, down: down),
-                plane.samples.count == plane.width * plane.height,
+            let part = extent.part(of: component, in: sampling)
+            guard plane.width == Int(part.width), plane.height == Int(part.height),
+                Int64(plane.samples.count) == Int64(part.width) * Int64(part.height),
                 plane.samples.allSatisfy({ $0 >> UInt16(precision) == 0 })
             else { throw .plane(component.identifier) }
         }
-        self.init(unchecked: precision, width: width, height: height, planes: planes)
+        self.init(unchecked: precision, extent: extent, planes: planes)
     }
 
     public func sampled(_ components: [ITU.T.T.`81`.Frame.Component]) throws(Error) -> Self {
         guard components.count == planes.count else { throw .components }
-        let across = components.reduce(1) { max($0, Int($1.horizontal)) }
-        let down = components.reduce(1) { max($0, Int($1.vertical)) }
-        let planes = zip(level.planes, components).map { $0.averaged(as: $1, across: across, down: down) }
+        let sampling = ITU.T.T.`81`.Sampling(components)
+        let planes = zip(level.planes, components).map { $0.averaged(as: $1, from: extent, in: sampling) }
         return try Self(
             precision: precision,
-            width: Cardinal(UInt(width)),
-            height: Cardinal(UInt(height)),
+            width: Cardinal(UInt(extent.width)),
+            height: Cardinal(UInt(extent.height)),
             planes: planes
         )
     }
 
     public var level: Self {
-        Self(
-            unchecked: precision,
-            width: width,
-            height: height,
-            planes: planes.map { $0.stretched(width: width, height: height) }
-        )
+        Self(unchecked: precision, extent: extent, planes: planes.map { $0.stretched(to: extent) })
     }
 }

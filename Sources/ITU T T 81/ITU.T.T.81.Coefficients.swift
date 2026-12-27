@@ -3,10 +3,15 @@ public import Cardinal
 extension ITU.T.T.`81` {
     public struct Coefficients: Hashable, Sendable {
         public let precision: UInt8
-        public let width: Int
-        public let height: Int
+        let extent: ITU.T.T.`81`.Extent
         public let planes: [Plane]
     }
+}
+
+extension ITU.T.T.`81`.Coefficients {
+    public var width: Int { Int(extent.width) }
+
+    public var height: Int { Int(extent.height) }
 }
 
 extension ITU.T.T.`81`.Coefficients {
@@ -24,6 +29,7 @@ extension ITU.T.T.`81`.Coefficients {
         quantization tables: [ITU.T.T.`81`.Quantization]
     ) throws(ITU.T.T.`81`.Encoding.Error) {
         let tables = Dictionary(tables.map { ($0.destination, $0) }) { first, _ in first }
+        let sampling = ITU.T.T.`81`.Sampling(picture.planes.lazy.map(\.component))
         var planes: [Plane] = []
         planes.reserveCapacity(picture.planes.count)
         for plane in picture.planes {
@@ -31,16 +37,22 @@ extension ITU.T.T.`81`.Coefficients {
             guard let table = tables[destination] else {
                 throw .quantization(plane.component.identifier)
             }
-            planes.append(Plane(plane, precision: picture.precision, steps: table.steps))
+            planes.append(
+                Plane(
+                    plane,
+                    extent: picture.extent.part(of: plane.component, in: sampling),
+                    precision: picture.precision,
+                    steps: table.steps
+                )
+            )
         }
-        self.init(precision: picture.precision, width: picture.width, height: picture.height, planes: planes)
+        self.init(precision: picture.precision, extent: picture.extent, planes: planes)
     }
 
     public var picture: ITU.T.T.`81`.Picture {
         ITU.T.T.`81`.Picture(
             unchecked: precision,
-            width: width,
-            height: height,
+            extent: extent,
             planes: planes.map { $0.samples(precision: precision) }
         )
     }

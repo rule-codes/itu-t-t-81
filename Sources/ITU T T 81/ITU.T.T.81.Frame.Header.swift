@@ -24,10 +24,8 @@ extension ITU.T.T.`81`.Frame.Header {
         guard count >= 1, process.mode != .progressive || count <= 4 else { throw .components(count) }
         var components: [ITU.T.T.`81`.Frame.Component] = []
         components.reserveCapacity(count)
-        for start in stride(from: 6, to: bytes.count, by: 3) {
-            let identifier = bytes[start]
-            let sampling = bytes[start + 1]
-            let table = bytes[start + 2]
+        var rest = bytes.dropFirst(6)
+        while let identifier = rest.popFirst(), let sampling = rest.popFirst(), let table = rest.popFirst() {
             guard !components.contains(where: { $0.identifier == identifier }) else {
                 throw .duplicate(identifier)
             }
@@ -87,7 +85,7 @@ extension ITU.T.T.`81`.Frame.Header {
         let height = height ?? 0
         return [
             precision, UInt8(height >> 8), UInt8(height & 0xFF), UInt8(width >> 8), UInt8(width & 0xFF),
-            UInt8(components.count),
+            UInt8(truncatingIfNeeded: components.count),
         ]
             + components.flatMap { [$0.identifier, $0.horizontal << 4 | $0.vertical, $0.quantizationTable] }
     }

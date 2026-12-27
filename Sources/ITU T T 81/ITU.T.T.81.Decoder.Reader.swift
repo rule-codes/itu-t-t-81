@@ -16,36 +16,35 @@ extension ITU.T.T.`81`.Decoder {
 
 extension ITU.T.T.`81`.Decoder.Reader {
     mutating func fill() {
-        while count <= 56, position < bytes.count {
-            let byte = bytes[position]
+        while count <= 56, let byte = bytes.byte(at: position) {
             if byte == 0xFF {
-                guard position + 1 < bytes.count, bytes[position + 1] == 0 else { return }
-                position += 1
+                guard bytes.byte(at: position &+ 1) == 0 else { return }
+                position &+= 1
             }
-            position += 1
-            buffer |= UInt64(byte) << UInt64(56 - count)
-            count += 8
+            position &+= 1
+            buffer |= UInt64(byte) << (56 &- count)
+            count &+= 8
         }
     }
 
     mutating func drop(_ length: Int) throws(ITU.T.T.`81`.Error) {
         guard length <= count else { throw .truncated(offset: position) }
-        buffer <<= UInt64(length)
-        count -= length
+        buffer <<= length
+        count &-= length
     }
 
     mutating func bits(_ length: Int) throws(ITU.T.T.`81`.Error) -> Int32 {
         guard length > 0 else { return 0 }
         if count < length { fill() }
-        let value = Int32(truncatingIfNeeded: buffer >> UInt64(64 - length))
+        let value = Int32(truncatingIfNeeded: buffer >> (64 &- length))
         try drop(length)
         return value
     }
 
     mutating func value(_ length: Int) throws(ITU.T.T.`81`.Error) -> Int32 {
         let magnitude = try bits(length)
-        guard length > 0, magnitude < 1 << Int32(length - 1) else { return magnitude }
-        return magnitude - (1 << Int32(length)) + 1
+        guard length > 0, magnitude < 1 << (length &- 1) else { return magnitude }
+        return magnitude &- (1 << length) &+ 1
     }
 
     mutating func symbol(_ table: Huffman.Table) throws(ITU.T.T.`81`.Error) -> Int {
@@ -59,19 +58,19 @@ extension ITU.T.T.`81`.Decoder.Reader {
     }
 
     mutating func restart(_ expected: UInt8) throws(ITU.T.T.`81`.Error) {
-        guard count < 8 else { throw .restart(expected, offset: position - count / 8) }
+        guard count < 8 else { throw .restart(expected, offset: position &- count / 8) }
         buffer = 0
         count = 0
-        while position + 1 < bytes.count, bytes[position] == 0xFF, bytes[position + 1] == 0xFF { position += 1 }
-        guard position + 1 < bytes.count else { throw .truncated(offset: position) }
-        guard bytes[position] == 0xFF, bytes[position + 1] == 0xD0 + expected else {
-            throw .restart(expected, offset: position)
+        while bytes.byte(at: position) == 0xFF, bytes.byte(at: position &+ 1) == 0xFF { position &+= 1 }
+        guard let first = bytes.byte(at: position), let second = bytes.byte(at: position &+ 1) else {
+            throw .truncated(offset: position)
         }
-        position += 2
+        guard first == 0xFF, second == 0xD0 | expected else { throw .restart(expected, offset: position) }
+        position &+= 2
     }
 
     mutating func end() throws(ITU.T.T.`81`.Error) -> Int {
-        guard count < 8 else { throw .expectedMarker(offset: position - count / 8) }
+        guard count < 8 else { throw .expectedMarker(offset: position &- count / 8) }
         return position
     }
 }

@@ -58,6 +58,17 @@ import Testing
         #expect(all.filter(\.isStandalone).map(\.rawValue) == [0x01] + Array(0xD0...0xD9))
     }
 
+    @Test func `every marker outside the numbered ones has its own symbol`() {
+        let symbols: [(UInt8, String)] = [
+            (0x01, "TEM"), (0xC4, "DHT"), (0xC8, "JPG"), (0xCC, "DAC"), (0xD8, "SOI"), (0xD9, "EOI"), (0xDA, "SOS"),
+            (0xDB, "DQT"), (0xDC, "DNL"), (0xDD, "DRI"), (0xDE, "DHP"), (0xDF, "EXP"), (0xF0, "JPG0"),
+            (0xFD, "JPG13"), (0xFE, "COM"), (0xBF, "RES"),
+        ]
+        for (code, symbol) in symbols {
+            #expect(ITU.T.T.`81`.Marker(rawValue: code)?.description == symbol)
+        }
+    }
+
     @Test func `markers have the symbols of table B.1`() {
         #expect(ITU.T.T.`81`.Marker.startOfImage.description == "SOI")
         #expect(ITU.T.T.`81`.Marker.startOfFrame(15)?.description == "SOF15")

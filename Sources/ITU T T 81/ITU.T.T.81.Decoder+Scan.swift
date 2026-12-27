@@ -5,6 +5,7 @@ extension ITU.T.T.`81`.Decoder {
         let header = try ITU.T.T.`81`.Scan.Header(segment)
         guard header.fits(frame.process.mode) else { throw .scan(offset: segment.offset) }
         var parts: [Part] = []
+        parts.reserveCapacity(header.components.count)
         for selected in header.components {
             guard let index = place(of: selected.identifier) else {
                 throw .scan(offset: segment.offset)
@@ -12,31 +13,30 @@ extension ITU.T.T.`81`.Decoder {
             parts.append(try part(selected, at: index, header: header, segment: segment))
         }
         let isInterleaved = parts.count > 1
-        let blocks = parts.reduce(0) { $0 + $1.across * $1.down }
-        guard !isInterleaved || blocks <= 10 else { throw .scan(offset: segment.offset) }
+        guard !isInterleaved || parts.map(\.frame).areInterleaved else { throw .scan(offset: segment.offset) }
 
-        let first = components[parts[0].index]
-        let units = isInterleaved ? first.stride / parts[0].across : first.columns
-        let lines = isInterleaved ? first.coefficients.count / 64 / first.stride / parts[0].down : first.rows
+        let first = parts[0].extent
+        let columns = isInterleaved ? Int(units.width) : first.columns
+        let rows = isInterleaved ? Int(units.height) : first.rows
         var reader = Reader(bytes, at: segment.end)
         var run = 0
-        for unit in 0..<(units * lines) {
-            if interval > 0, unit > 0, unit % interval == 0 {
-                try reader.restart(UInt8((unit / interval - 1) % 8))
-                for index in parts.indices { parts[index].prediction = 0 }
-                run = 0
-            }
-            let (line, column) = unit.quotientAndRemainder(dividingBy: units)
-            for index in parts.indices {
-                let part = parts[index]
-                let stride = components[part.index].stride
-                for down in 0..<(isInterleaved ? part.down : 1) {
-                    for across in 0..<(isInterleaved ? part.across : 1) {
-                        let place =
-                            isInterleaved
-                            ? (line * part.down + down) * stride + column * part.across + across
-                            : line * stride + column
-                        try block(at: place * 64, part: &parts[index], header: header, run: &run, from: &reader)
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let unit = row * columns + column
+                if interval > 0, unit > 0, unit % interval == 0 {
+                    try reader.restart(UInt8(truncatingIfNeeded: unit / interval &- 1) & 7)
+                    for index in parts.indices { parts[index].prediction = 0 }
+                    run = 0
+                }
+                for index in parts.indices {
+                    let part = parts[index]
+                    let (across, down) = isInterleaved ? (part.frame.horizontal, part.frame.vertical) : (1, 1)
+                    for line in 0..<Int(down) {
+                        for place in 0..<Int(across) {
+                            let block =
+                                (row &* Int(down) &+ line) &* part.stride &+ column &* Int(across) &+ place
+                            try self.block(at: block &* 64, part: &parts[index], header: header, run: &run, from: &reader)
+                        }
                     }
                 }
             }
@@ -54,27 +54,29 @@ extension ITU.T.T.`81`.Decoder {
         header: ITU.T.T.`81`.Scan.Header,
         segment: ITU.T.T.`81`.Segment
     ) throws(ITU.T.T.`81`.Error) -> Part {
-        let component = components[index].frame
-        if !components[index].isScanned {
+        var component = components[index]
+        if !component.isScanned {
             guard header.first == 0 else { throw .scan(offset: segment.offset) }
-            guard let steps = quantization[Int(component.quantizationTable)] else {
-                throw .missingTable(component.quantizationTable, offset: segment.offset)
+            guard let steps = quantization[component.frame.quantizationTable] else {
+                throw .missingTable(component.frame.quantizationTable, offset: segment.offset)
             }
-            components[index].steps = steps
-            components[index].isScanned = true
+            component.steps = steps
+            component.isScanned = true
+            components[index] = component
         } else if frame.process.mode != .progressive {
             throw .scan(offset: segment.offset)
         }
-        let dc = dc[Int(selected.dc)]
-        let ac = ac[Int(selected.ac)]
+        let dc = dc[selected.dc]
+        let ac = ac[selected.ac]
         guard dc != nil || header.first > 0 || header.high > 0 else {
             throw .missingTable(selected.dc, offset: segment.offset)
         }
         guard ac != nil || header.last == 0 else { throw .missingTable(selected.ac, offset: segment.offset) }
         return Part(
             index: index,
-            across: Int(component.horizontal),
-            down: Int(component.vertical),
+            frame: component.frame,
+            extent: component.extent,
+            stride: component.stride,
             dc: dc,
             ac: ac
         )
