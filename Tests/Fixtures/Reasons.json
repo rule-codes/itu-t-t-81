@@ -1,91 +1,91 @@
 [
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift init index",
-    "digest": "9f12271a81f469ee-980b4b4bec00d889",
+    "digest": "062d7b78941a720f-ce87ce801dd45ecb",
     "claim": "safe",
     "reason": "values is made in this initializer with columns * rows * 64 elements. start is (row * columns + column) * 64 with row below rows and column below columns, and index is below 64.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift init conversion",
-    "digest": "6db2cc030de9719c-980b4b4bec00d889",
+    "digest": "c2c08d4d8551aa1a-ce87ce801dd45ecb",
     "claim": "safe",
     "reason": "max(-32_768, x) gives -32_768 where x is no number, for no comparison with it holds, and min(…, 32_767) bounds the rest: the converted value is a whole number from -32_768 to 32_767.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift samples index",
-    "digest": "24a74f17cf72a515-5c10576546458fe5",
+    "digest": "020806dfa700ccc2-b6fc25ebad739c77",
     "claim": "safe",
     "reason": "samples is made in this function with width * height elements. The strides stop at height - 8 * row and width - 8 * column, so the line is below height and the column below width.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift samples conversion",
-    "digest": "157944bb5fb28737-5c10576546458fe5",
+    "digest": "ebbd327ccd5d34f5-b6fc25ebad739c77",
     "claim": "safe",
     "reason": "max(0, sample) gives 0 where sample is no number, for no comparison with it holds, and min(…, largest) bounds the rest by (1 << precision) - 1. The precision is 8 or 12: Picture.init and Process.allows(precision:) refuse others for what is decoded.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift level index",
-    "digest": "73034b2d327aa64c-b879e4816cd45958",
+    "digest": "a0300214bfe1b4a4-a2799458938e9c95",
     "claim": "safe",
     "reason": "A plane holds columns * rows * 64 values: init(_:extent:precision:steps:), Decoder.Component.values and turned(_:) make no other. block is below columns * rows in samples and turned, Encoder.write bounds it with min(row, rows - 1) and min(column, columns - 1), and index is at most 63, for Scan.Header.fits(_:) refuses a last above 63.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift step index",
-    "digest": "214ef6c1b90d9dc1-093c7c312874d65b",
+    "digest": "2b9f59fe320996ee-be2e829432cdc846",
     "claim": "safe",
     "reason": "steps has 64 elements: Quantization.init(destination:steps:) and tables(_:) guard the count, Quantization.init(example:destination:) and turned(_:) map 0..<64, and Decoder.run() throws for a component that was given none. index is below 64 in every caller.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Decoder+Block.swift level index",
-    "digest": "e158696a1c20d7ec-46a5542a0bf2b517",
+    "digest": "9716f7ad90f4be94-1dda1e16044e5535",
     "claim": "safe",
     "reason": "component is the index of a Part, which scan(_:) takes from place(of:), the firstIndex of components. No element of components is ever removed.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Decoder+Block.swift level index",
-    "digest": "7ece4d6f44c205d1-46a5542a0bf2b517",
+    "digest": "9716f7ad90f4be94-1dda1e16044e5535",
     "claim": "safe",
     "reason": "Decoder.init gives a component units.width * horizontal * units.height * vertical * 64 coefficients. scan(_:) goes through the units, or through the blocks of the extent, which are no more, and adds a place that passed(_:) holds at or below last, which Scan.Header.fits(_:) bounds by 63.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Decoder+Block.swift set index",
-    "digest": "a09f0c7a44337346-46a5542a0bf2b517",
+    "digest": "7a99a86fb199559f-1dda1e16044e5535",
     "claim": "safe",
     "reason": "component is the index of a Part, which scan(_:) takes from place(of:), the firstIndex of components. No element of components is ever removed.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Decoder+Block.swift set index",
-    "digest": "b6cebee19707ff55-46a5542a0bf2b517",
+    "digest": "7a99a86fb199559f-1dda1e16044e5535",
     "claim": "safe",
     "reason": "Decoder.init gives a component units.width * horizontal * units.height * vertical * 64 coefficients. scan(_:) goes through the units, or through the blocks of the extent, which are no more, and spectrum and refinement throw for a place above last, which Scan.Header.fits(_:) bounds by 63.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Decoder+Scan.swift scan index",
-    "digest": "34292c9f6f102a89-88315771369e27a9",
+    "digest": "fb92cce0bd137434-a741d01591f6eed8",
     "claim": "safe",
     "reason": "Scan.Header.init(_:) refuses a count of components outside 1...4, and the loop before this line appends one part for each component or throws.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Decoder+Scan.swift part index",
-    "digest": "40fb85601028d10e-6baee571910d88d7",
+    "digest": "4b0b5eca9c7ad4f3-ed8550d3c87560d4",
     "claim": "safe",
     "reason": "The only caller, scan(_:), hands on what place(of:) found, the firstIndex of components.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Encoder+Scan.swift write index",
-    "digest": "99ff0fda7ea2f772-5205f453c3234567",
+    "digest": "2567c57e9cd361de-07e53bc43b16c205",
     "claim": "safe",
     "reason": "A header has a component: Scan.Header.init(components:first:last:high:low:) refuses none, and script(for:) and sequence(for:) make one header for each group of components that is there. check(_:) refuses a component that planes lacks, and sequence(for:) names those of the frame, so each one gives a part. The frame is not empty: Picture.init and Frame.Header.init refuse 0 components.",
     "writer": 9737
@@ -99,21 +99,21 @@
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Encoder.Writer.swift tables precondition",
-    "digest": "52cf12afe36bccfb-41fed28c91c1ff19",
+    "digest": "f3b296ec6497efce-bee9f072ef59c600",
     "claim": "safe",
     "reason": "Slot.start is 0 or 1024 plus a UInt8 times 256, so it is never negative.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Encoder.Writer.swift put index",
-    "digest": "2a2a3fea02a8c3e3-e637c3ce7c774557",
+    "digest": "1ab99edb902cec90-a8fd715587160006",
     "claim": "safe",
     "reason": "This line runs only where isCounting is true, and fitted(to:) then made 2048 frequencies. Slot.start is at most 1024 + 3 * 256, for Scan.Header.init refuses a destination above 3 and Frame.Component.destination is at most 1. symbol is at most 255: a run of at most 15 zeros times 16, plus a length that length(of:maximum:in:) bounds by 15.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Encoder.Writer.swift put index",
-    "digest": "f9b6062aafdc6534-e637c3ce7c774557",
+    "digest": "d833cfb183ad337a-a8fd715587160006",
     "claim": "safe",
     "reason": "words has 2048 elements. Slot.start is at most 1024 + 3 * 256, for Scan.Header.init refuses a destination above 3 and Frame.Component.destination is at most 1. symbol is at most 255: a run of at most 15 zeros times 16, plus a length that length(of:maximum:in:) bounds by 15.",
     "writer": 9737
@@ -127,14 +127,14 @@
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Picture.Plane.swift sample index",
-    "digest": "d58a835c8406f743-a0747f6a67115a5c",
+    "digest": "184ba368d20a2a83-6ed102cd300d5ccd",
     "claim": "safe",
     "reason": "Picture.init(precision:width:height:planes:) refuses a plane whose samples are not width * height, and samples(precision:), stretched and averaged make just as many. Coefficients.Plane.init bounds line and column with min by the last ones. In stretched the line grows once for each full down, so it stays below height, and the place likewise below width. In averaged Sampling.span ends at the limit, the edge of the extent.",
     "writer": 9737
   },
   {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Picture.Plane.swift averaged arithmetic",
-    "digest": "f142eec781a0efca-0f95ab1abb48f858",
+    "digest": "239ada2194805a23-b0561b0d78f7dcc1",
     "claim": "safe",
     "reason": "lines and places are not empty: row is below Extent.part(of:in:), which rounds the shared edge up, so row * whole / factor is below the limit, and Sampling.span then ends above its start.",
     "writer": 9737
