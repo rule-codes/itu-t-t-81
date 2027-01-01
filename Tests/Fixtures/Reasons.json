@@ -7,13 +7,6 @@
     "writer": 9737
   },
   {
-    "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift init conversion",
-    "digest": "c2c08d4d8551aa1a-ce87ce801dd45ecb",
-    "claim": "safe",
-    "reason": "max(-32_768, x) gives -32_768 where x is no number, for no comparison with it holds, and min(…, 32_767) bounds the rest: the converted value is a whole number from -32_768 to 32_767.",
-    "writer": 9737
-  },
-  {
     "place": "Sources/ITU T T 81/ITU.T.T.81.Coefficients.Plane.swift samples index",
     "digest": "020806dfa700ccc2-b6fc25ebad739c77",
     "claim": "safe",
@@ -95,13 +88,6 @@
     "digest": "1f71e462a21756c6-536410a7797a97c2",
     "claim": "safe",
     "reason": "words has 2048 elements. Slot.start is at most 1024 + 3 * 256, for Entropy.init(kind:destination:code:) and tables(_:) refuse a destination above 3 and the others name 0 to 3, and symbol is below 256.",
-    "writer": 9737
-  },
-  {
-    "place": "Sources/ITU T T 81/ITU.T.T.81.Encoder.Writer.swift tables precondition",
-    "digest": "f3b296ec6497efce-bee9f072ef59c600",
-    "claim": "safe",
-    "reason": "Slot.start is 0 or 1024 plus a UInt8 times 256, so it is never negative.",
     "writer": 9737
   },
   {
