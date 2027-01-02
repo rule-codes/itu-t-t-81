@@ -33,11 +33,11 @@ extension ITU.T.T.`81`.Picture {
         guard let width = UInt16(exactly: Int(clamping: width)), width > 0,
             let height = UInt16(exactly: Int(clamping: height)), height > 0
         else { throw .size }
-        guard (1...255).contains(planes.count), Set(planes.map(\.component.identifier)).count == planes.count else {
+        guard (1...255).contains(planes.count), Set(planes.map({ $0.component.identifier })).count == planes.count else {
             throw .components
         }
         let extent = ITU.T.T.`81`.Extent(width: width, height: height)
-        let sampling = ITU.T.T.`81`.Sampling(planes.lazy.map(\.component))
+        let sampling = ITU.T.T.`81`.Sampling(planes.lazy.map({ $0.component }))
         for plane in planes {
             let component = plane.component
             let part = extent.part(of: component, in: sampling)

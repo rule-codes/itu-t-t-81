@@ -11,7 +11,7 @@ extension ITU.T.T.`81`.Coefficients {
         let isUpright = turn == .half
         let isWide = turn != .right
         let isHigh = turn != .left
-        let sampling = ITU.T.T.`81`.Sampling(planes.lazy.map(\.component))
+        let sampling = ITU.T.T.`81`.Sampling(planes.lazy.map({ $0.component }))
         for plane in planes {
             let component = plane.component
             guard !isWide || extent.width.isWhole(for: component.horizontal, in: sampling.across),

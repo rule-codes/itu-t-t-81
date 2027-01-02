@@ -34,7 +34,7 @@ extension ITU.T.T.`81`.Scan.Header {
     }
 
     public init?(components: [ITU.T.T.`81`.Scan.Component], first: UInt8, last: UInt8, high: UInt8, low: UInt8) {
-        guard (1...4).contains(components.count), Set(components.map(\.identifier)).count == components.count,
+        guard (1...4).contains(components.count), Set(components.map({ $0.identifier })).count == components.count,
             components.allSatisfy({ $0.dc <= 3 && $0.ac <= 3 }), high <= 15, low <= 15
         else { return nil }
         self.init(unchecked: components, first: first, last: last, high: high, low: low)

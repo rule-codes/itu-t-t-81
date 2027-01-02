@@ -13,7 +13,7 @@ extension ITU.T.T.`81`.Decoder {
             parts.append(try part(selected, at: index, header: header, segment: segment))
         }
         let isInterleaved = parts.count > 1
-        guard !isInterleaved || parts.map(\.frame).areInterleaved else { throw .scan(offset: segment.offset) }
+        guard !isInterleaved || parts.map({ $0.frame }).areInterleaved else { throw .scan(offset: segment.offset) }
 
         let first = parts[0].extent
         let columns = isInterleaved ? Int(units.width) : first.columns

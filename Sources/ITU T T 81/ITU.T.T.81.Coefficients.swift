@@ -29,7 +29,7 @@ extension ITU.T.T.`81`.Coefficients {
         quantization tables: [ITU.T.T.`81`.Quantization]
     ) throws(ITU.T.T.`81`.Encoding.Error) {
         let tables = Dictionary(tables.map { ($0.destination, $0) }) { first, _ in first }
-        let sampling = ITU.T.T.`81`.Sampling(picture.planes.lazy.map(\.component))
+        let sampling = ITU.T.T.`81`.Sampling(picture.planes.lazy.map({ $0.component }))
         var planes: [Plane] = []
         planes.reserveCapacity(picture.planes.count)
         for plane in picture.planes {

@@ -13,7 +13,7 @@ extension ITU.T.T.`81` {
 
 extension ITU.T.T.`81`.Encoder {
     init(_ coefficients: ITU.T.T.`81`.Coefficients, restart: ITU.T.T.`81`.Restart?) {
-        let frame = coefficients.planes.map(\.component)
+        let frame = coefficients.planes.map({ $0.component })
         self.init(
             coefficients: coefficients,
             frame: frame,
@@ -37,7 +37,7 @@ extension ITU.T.T.`81`.Encoder {
             let scans = ITU.T.T.`81`.Scan.Header.sequence(for: frame)
             switch tables {
             case .example:
-                let used = Set(frame.map(\.destination))
+                let used = Set(frame.map({ $0.destination }))
                 use(ITU.T.T.`81`.Entropy.examples.filter { used.contains($0.destination) })
 
             case .fitted:
@@ -114,7 +114,7 @@ extension ITU.T.T.`81`.Encoder {
                 selected.append(held.element)
             }
             guard selected.areInterleaved else { throw .script(place) }
-            for identifier in selected.lazy.map(\.identifier) {
+            for identifier in selected.lazy.map({ $0.identifier }) {
                 guard scan.first == 0 || lows[Place(identifier, 0)] != nil else { throw .script(place) }
                 for coefficient in stride(from: scan.first, through: scan.last, by: 1) {
                     let low = lows.updateValue(scan.low, forKey: Place(identifier, coefficient))

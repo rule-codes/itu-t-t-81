@@ -25,7 +25,7 @@ extension ITU.T.T.`81`.Entropy {
             ]
         ),
     ])
-    .compactMap(\.self)
+    .compactMap({ $0 })
 
     init?(_ kind: Kind, destination: UInt8, counts: [UInt32], first: [UInt16]) {
         let rest = (0x00...0xFA).filter { (1...10).contains($0 & 0x0F) && !first.contains($0) }

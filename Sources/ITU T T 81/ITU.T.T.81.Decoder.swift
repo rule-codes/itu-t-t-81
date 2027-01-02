@@ -137,7 +137,7 @@ extension ITU.T.T.`81`.Decoder {
         ITU.T.T.`81`.Coefficients(
             precision: frame.precision,
             extent: extent,
-            planes: components.map(\.plane)
+            planes: components.map({ $0.plane })
         )
     }
 }
